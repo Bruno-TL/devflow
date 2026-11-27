@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer, SessionContextUsage, SessionCost, SessionRateLimit } from 'claude-code'
 
 import type { Flow, Limit, Meter, Modes } from '../types'
+import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
 
 const PANE = 'devflow'
 const TITLE = 'Devflow'
@@ -81,6 +82,10 @@ const docsReason = (path: string) =>
   SP_DOC.test(path) && !HOME_DOCS.test(path)
     ? `devflow: specs/planos/sdd vão em ~/docs/superpowers/{specs,plans,sdd}/ (caminho absoluto), não em ${path}.`
     : null
+
+const readReason = (file: string) => `devflow: ${file} pode conter segredos. Confirme a leitura.`
+const literalReason = (file: string) =>
+  `devflow: parece senha/token literal em ${file}. Use variável de ambiente (.env + env()). Se for falso positivo, peça ao usuário para escrever ele mesmo.`
 
 const short = (skill: string) => skill.split(':').pop() ?? skill
 const stageOf = (skill: string) => STAGES.find(s => s.skills.includes(short(skill)))
@@ -273,16 +278,30 @@ export const register: Register = on => {
 
   // Travas: SSH/chaves, deletes e caminho de specs/planos. Valem em qualquer loop, inclusive subagentes.
   on('tool.check', async ($, e, next) => {
-    const input = (e.input ?? {}) as { command?: unknown; file_path?: unknown; path?: unknown; notebook_path?: unknown }
+    const input = (e.input ?? {}) as Record<string, unknown>
     if (e.tool === 'Bash' || e.tool === 'PowerShell') {
       const cmd = String(input.command ?? '')
       const ssh = sshReason(cmd)
       if (ssh) return { decision: 'deny', reason: ssh }
       if (isDelete(cmd)) return { decision: 'ask', reason: `devflow: comando apaga algo. Confirme: ${cmd.slice(0, 200)}` }
+      if (tokenIn(cmd)) return { decision: 'deny', reason: literalReason('comando') }
+      const secret = readsSecret(cmd)
+      if (secret) return { decision: 'ask', reason: readReason(secret) }
     }
     const path = String(input.file_path ?? input.notebook_path ?? input.path ?? '')
     if (path && KEY_PATH.test(path)) return { decision: 'deny', reason: sshReason('~/.ssh') ?? 'bloqueado' }
-    if (path && (e.tool === 'Write' || e.tool === 'Edit' || e.tool === 'NotebookEdit')) {
+    const writes = e.tool === 'Write' || e.tool === 'Edit' || e.tool === 'NotebookEdit'
+    if (writes || e.tool === 'Read' || e.tool === 'Grep') {
+      const glob = e.tool === 'Grep' && typeof input.glob === 'string' ? input.glob : ''
+      if (path && isSecretFile(path)) return { decision: 'ask', reason: readReason(path) }
+      if (glob && isSecretFile('/' + glob.replace(/\*/g, '').replace(/\.$/, ''))) return { decision: 'ask', reason: readReason(glob) }
+    }
+    if (path && writes) {
+      const content = String(input.content ?? input.new_string ?? input.new_source ?? '')
+      const old = typeof input.old_string === 'string' ? input.old_string : undefined
+      if (secretLiteral(content, path, old)) return { decision: 'deny', reason: literalReason(path) }
+    }
+    if (path && writes) {
       const docs = docsReason(path)
       if (docs) return { decision: 'deny', reason: docs }
     }

@@ -40,7 +40,7 @@ Rode `claude plugin list` e mostre só o que falta, com os comandos:
 ## 3. Projetos
 
 Pergunte quais projetos o dev usa nesta máquina. Para cada um:
-- **Nome:** slug kebab-case único, por exemplo `sousales-frontend`. É o mesmo `<projeto>` dos nomes de spec, plano e sdd.
+- **Nome:** slug kebab-case único, por exemplo `loja-frontend`. É o mesmo `<projeto>` dos nomes de spec, plano e sdd.
 - **Caminho:** guarde sempre o caminho absoluto Linux. Converta antes:
   - `Z:\home\u\x` → `/home/u/x`
   - `\\wsl$\<distro>\home\u\x` → `/home/u/x`
@@ -83,11 +83,11 @@ Monte `~/system-design/devflow.json` neste formato. Mostre o arquivo e grave dep
 {
   "version": 1,
   "projects": [
-    { "name": "sousales-frontend", "path": "/home/u/sousales/dockersales/front/SouSales_frontend", "stack": "vue3", "claudeMd": true },
-    { "name": "sousales-backend", "path": "/home/u/sousales/dockersales/back/SouSales_backend", "stack": "laravel12", "claudeMd": true }
+    { "name": "loja-frontend", "path": "/home/u/projetos/loja-frontend", "stack": "vue3", "claudeMd": true },
+    { "name": "loja-backend", "path": "/home/u/projetos/loja-backend", "stack": "laravel12", "claudeMd": true }
   ],
   "links": [
-    { "from": "sousales-frontend", "to": "sousales-backend", "via": "url", "detail": "VITE_API_URL=http://localhost:8000/api; front chama o back por REST com Sanctum" }
+    { "from": "loja-frontend", "to": "loja-backend", "via": "url", "detail": "VITE_API_URL=http://localhost:8000/api; front chama o back por REST com Sanctum" }
   ]
 }
 ```

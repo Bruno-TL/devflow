@@ -55,6 +55,28 @@ test('secretLiteral deixa passar placeholder, env e testes', async () => {
   ] as const) expect(secretLiteral(c, p)).toBeNull()
 })
 
+test('secretLiteral sem falso positivo em código comum', async () => {
+  for (const c of [
+    "'password' => 'required',", "'token' => 'required',", "'password' => 'nullable',",
+    "'secret' => 'encrypted',", "'api_token_expires_at' => 'datetime',",
+    "const XML_PATH_API_KEY = 'payment/x/api_key';", "const XML_PATH_TOKEN = 'loja/general/token';",
+    "tokenUrl: '/oauth/token',", "resetPassword: '/auth/reset-password',", "const TOKEN_KEY = 'loja:token'",
+    "const API_KEY_HEADER = 'X-Api-Key'", "rules: { password: 'required' }",
+    "'reset_password' => 'Redefinir',", "passwordLabel: 'Password:'",
+    "tokenUrl: 'https://auth.exemplo.com/oauth2/token'",
+    'state.token = response', 'token: jwtValue',
+  ]) expect(secretLiteral(c, '/p/src/x.ts')).toBeNull()
+  for (const p of ['/f/cypress/e2e/login.cy.ts', '/f/src/__mocks__/api.ts', '/p/stubs/user.php', '/p/database/seeds/UserSeeder.php'])
+    expect(secretLiteral("password: 'Senha@12345'", p)).toBeNull()
+})
+
+test('secretLiteral rápido em texto longo', async () => {
+  const t0 = Date.now()
+  secretLiteral('a'.repeat(200_000), '/p/x.ts')
+  secretLiteral(`password: ${'a'.repeat(200_000)}`, '/p/x.yml')
+  expect(Date.now() - t0).toBeLessThan(1000)
+})
+
 test('secretLiteral em Edit só barra literal novo', async () => {
   const old = "'password' => 'Legacy#Pass1',"
   expect(secretLiteral(`${old}\n'host' => 'db',`, '/p/app/Config.php', old)).toBeNull()

@@ -43,17 +43,21 @@ export function tokenIn(text: string): string | null {
   return TOKENS.find(([, r]) => r.test(text))?.[0] ?? null
 }
 
-const TEST_PATH = /[\\/](tests?|Test|__tests__|fixtures)[\\/]|[\\/]database[\\/](factories|seeders)[\\/]|\.(spec|test)\.|Test\.php$/
+const TEST_PATH =
+  /[\\/](tests?|Test|__tests__|__mocks__|fixtures|stubs|cypress)[\\/]|[\\/]database[\\/](factories|seeders|seeds)[\\/]|\.(spec|test|cy)\.|Test\.php$/
 const KEY = /password|passwd|pwd|secret|token|api_?key|access_?key|private_?key|client_?secret/i
 // 'chave' => 'valor' | chave: "valor" | chave = 'valor'
-const QUOTED = /(["']?)([A-Za-z_][\w.-]*)\1\s*(?:=>|:|=)\s*(["'])([^"'\n]*)\3/g
+// Chave limitada a 64 caracteres: sem limite, texto longo sem aspas leva o regex a tempo quadrático.
+const QUOTED = /(["']?)(?<![\w.-])([A-Za-z_][\w.-]{0,63})\1\s*(?:=>|:|=)\s*(["'])([^"'\n]*)\3/g
 // Estilo env/yaml, sem aspas: CHAVE=valor | chave: valor (linha inteira)
-const BARE = /^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*[:=]\s*([^\s"'#]+)\s*$/gm
-const PLACEHOLDER = /^(password|secret|changeme|change_me|example|placeholder|null|none)$|^your[_-]|^x{3,}$|^\*+$/i
+const BARE = /^[ \t]*(?:export[ \t]+)?([A-Za-z_][\w.-]{0,63})[ \t]*[:=][ \t]*([^\s"'#]+)[ \t]*$/gm
+const PLACEHOLDER = /^(changeme|change_me|placeholder)$|^your[_-]|^x{3,}$|^\*+$/i
+// Só letras, com separadores: regra de validação, cast, caminho de config, rótulo, nome de variável.
+const WORDS = /^[a-z]+(?:[_.:\/-]+[a-z]*)*$/i
 
 function isRealValue(v: string, bare: boolean): boolean {
   if (v.length < 8 || /\s/.test(v) || v.includes('|') || v.includes('${') || v.startsWith('<')) return false
-  if ((/^[a-z_.-]+$/i.test(v) && KEY.test(v)) || PLACEHOLDER.test(v)) return false // ex.: 'password_confirmation'
+  if (WORDS.test(v) || PLACEHOLDER.test(v) || v.startsWith('/') || v.includes('://')) return false
   if (bare && (/[.($[]/.test(v) || /[,;)]$/.test(v))) return false // referência de código, não literal
   return true
 }

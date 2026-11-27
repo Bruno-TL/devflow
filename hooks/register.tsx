@@ -3,6 +3,7 @@ import type { EngineInterface, Register, RenderChildren, Timer, SessionContextUs
 
 import type { Flow, Limit, Meter, Modes } from '../types'
 import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
+import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, resolveProjects, type Config } from './projects'
 
 const PANE = 'devflow'
 const TITLE = 'Devflow'
@@ -46,6 +47,59 @@ const modes = atom(
   { shape: 'modes-1' },
 )
 const meter = atom({ plugin: 'devflow', key: 'meter' } as const, null, { shape: 'meter-1' })
+const projects = atom({ plugin: 'devflow', key: 'projects' } as const, null as string | null, { shape: 'projects-1' })
+
+// ---------- projetos da máquina (~/system-design/devflow.json) ----------
+
+let configWarned = false
+
+async function loadConfig($: EngineInterface, home: string): Promise<{ cfg: Config | null; invalid: boolean }> {
+  const path = `${home}/system-design/devflow.json`
+  if (!(await $.fs.exists(path))) return { cfg: null, invalid: false }
+  let text: string | null = null
+  try {
+    text = String(await $.fs.read(path))
+  } catch {
+    // o engine pode recusar ler fora da pasta da sessão: cai para cat
+    const r = await $.process.run(['cat', path]).catch(() => null)
+    if (r && r.exitCode === 0) text = r.stdout
+  }
+  const cfg = text === null ? null : parseConfig(text)
+  return { cfg, invalid: !cfg }
+}
+
+// Pasta usada para achar os projetos: a da sessão, ou o repositório principal quando é uma worktree fora dele.
+async function projectDir($: EngineInterface, cfg: Config, cwd: string, home: string): Promise<string> {
+  if (resolveProjects(cfg, cwd, home).kind !== 'none') return cwd
+  const r = await $.process
+    .run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd })
+    .catch(() => null)
+  const out = r?.exitCode === 0 ? r.stdout.trim() : ''
+  return out.endsWith('/.git') ? out.slice(0, -'/.git'.length) : cwd
+}
+
+async function projectContext($: EngineInterface): Promise<string> {
+  const home = (await $.env.get('HOME')) ?? ''
+  const { cfg, invalid } = await loadConfig($, home)
+  if (invalid) {
+    if (!configWarned) {
+      configWarned = true
+      $.ui.toast('Devflow: devflow.json inválido, seguindo sem guias.')
+    }
+    await update($, projects, () => 'Projeto: config inválida')
+    return 'devflow: ~/system-design/devflow.json inválido; seguindo sem guias. Rode /devflow:setup para corrigir.'
+  }
+  const cwd = await $.session.cwd()
+  const res = cfg ? resolveProjects(cfg, await projectDir($, cfg, cwd, home), home) : ({ kind: 'none' } as const)
+  const withGuide = new Set<string>()
+  if (cfg && res.kind === 'active') {
+    for (const p of [...res.projects, ...linkedOf(cfg, res.projects).map(l => l.project)]) {
+      if (await $.fs.exists(guideIndex(home, p.name))) withGuide.add(p.name)
+    }
+  }
+  await update($, projects, () => paneLabel(res))
+  return contextBlock(res, cfg, home, n => withGuide.has(n))
+}
 
 // "use o fluxo de desenvolvimento", "utilize o fluxo de desenvolvimento" (tolera "use o o", acentos e caixa).
 const START = /\b(use|usa|utilize|utiliza|usar|utilizar)\s+(o\s+)*fluxo\s+de\s+desenvolvimento\b/
@@ -167,6 +221,7 @@ export const register: Register = on => {
   let tick: Timer | undefined
 
   on('session.start', async ($, e, next) => {
+    configWarned = false
     await $.command.register({ name: 'devflow-pane', description: 'Abre o painel do Devflow' })
     await $.command.register({
       name: 'devflow-stage',
@@ -218,6 +273,14 @@ export const register: Register = on => {
     const name = short(e.skill)
     if (name === 'devflow') {
       await update($, flow, () => EMPTY_FLOW)
+      let block: string | null = null
+      try {
+        block = await projectContext($)
+      } catch {
+        // config é extra: qualquer falha segue o fluxo sem bloco
+      }
+      const r = await next(e)
+      return block ? { text: `${r.text}\n\n${block}` } : r
     } else if (name === 'caveman') {
       await update($, modes, m => ({ ...m, caveman: true }))
     } else if (name === 'ponytail') {
@@ -313,6 +376,7 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const f = await read($, flow)
     const md = await read($, modes)
+    const pj = await read($, projects)
     const mt = await read($, meter)
     const now = await $.clock.now()
     const cur = indexOf(f.stage)
@@ -393,6 +457,7 @@ export const register: Register = on => {
             ponytail {md.ponytail ? 'on' : 'off'}
           </Text>
         </Box>
+        {pj ? <Text dimColor>{pj}</Text> : null}
         <Text> </Text>
         {cur < 0 ? <Text dimColor>Nenhum estágio ainda. Rode /devflow:devflow.</Text> : null}
         {rows}

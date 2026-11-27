@@ -60,8 +60,8 @@ function isRealValue(v: string, bare: boolean): boolean {
 
 function literals(text: string): { key: string; value: string }[] {
   const out: { key: string; value: string }[] = []
-  for (const m of text.matchAll(QUOTED)) if (KEY.test(m[2]) && isRealValue(m[4], false)) out.push({ key: m[2], value: m[4] })
-  for (const m of text.matchAll(BARE)) if (KEY.test(m[1]) && isRealValue(m[2], true)) out.push({ key: m[1], value: m[2] })
+  for (const [, , key = '', , value = ''] of text.matchAll(QUOTED)) if (KEY.test(key) && isRealValue(value, false)) out.push({ key, value })
+  for (const [, key = '', value = ''] of text.matchAll(BARE)) if (KEY.test(key) && isRealValue(value, true)) out.push({ key, value })
   return out
 }
 

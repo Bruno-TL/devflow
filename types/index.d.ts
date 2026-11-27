@@ -24,6 +24,7 @@ declare module 'claude-code' {
       flow: Shaped<Flow>
       modes: Shaped<Modes>
       meter: Shaped<Meter | null>
+      projects: Shaped<string | null>
     }
   }
 }

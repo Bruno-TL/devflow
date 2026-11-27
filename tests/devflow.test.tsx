@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { CFG } from './fixture'
+
 const PANE = {
   plugin: 'devflow',
   component: 'Pane',
@@ -146,6 +148,82 @@ test('atividade avança a fase só para frente, com fluxo ativo', async ($, on) 
   expect(await stage()).toContain('5')
   await bash('git push -u origin feat && gh pr create --base homolog')
   expect(await stage()).toContain('7')
+})
+
+type Env = { cwd: string; exists?: boolean; text?: string | Error; git?: string; guides?: string[] }
+
+function machine(on: any, env: Env) {
+  const calls = { toast: 0, argv: [] as string[][] }
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.toast', () => {
+    calls.toast++
+    return { value: undefined }
+  })
+  on('skill.prompt', (_: unknown, e: { text: string }) => ({ text: e.text }))
+  on('env.get', () => ({ value: '/h' }))
+  on('session.cwd', () => ({ value: env.cwd }))
+  on('fs.exists', (_: unknown, e: { path: string }) => ({
+    value: e.path === '/h/system-design/devflow.json' ? (env.exists ?? true) : (env.guides ?? []).some(g => e.path.includes(`/${g}/docs/README.md`)),
+  }))
+  on('fs.read', () => {
+    if (env.text instanceof Error) throw env.text
+    return { value: env.text ?? JSON.stringify(CFG) }
+  })
+  on('process.run', (_: unknown, e: { argv: string[] }) => {
+    calls.argv.push([...e.argv])
+    if (e.argv[0] === 'cat') return { value: { exitCode: 0, stdout: JSON.stringify(CFG), stderr: '' } }
+    if (e.argv[0] === 'git' && env.git) return { value: { exitCode: 0, stdout: env.git + '\n', stderr: '' } }
+    return { value: { exitCode: 128, stdout: '', stderr: 'not a git repo' } }
+  })
+  return calls
+}
+
+const paneText = async ($: any) => {
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const t = (await ui.find({ type: 'Text', text: /^Projet/ }))?.text
+  await ui.unmount()
+  return t
+}
+
+test('fluxo com projeto registrado', async ($, on) => {
+  machine(on, { cwd: '/h/s/d/front/SouSales_frontend', guides: ['sousales-frontend'] })
+  const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+  expect(r.text).toContain('TAREFA')
+  expect(r.text).toContain('devflow: projetos ativos')
+  expect(r.text).toContain('/h/system-design/sousales-frontend/docs/README.md')
+  expect(await paneText($)).toBe('Projetos: sousales-frontend')
+})
+
+test('sem config segue normal', async ($, on) => {
+  machine(on, { cwd: '/h/s/d/front/SouSales_frontend', exists: false })
+  const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+  expect(r.text).toContain('TAREFA')
+  expect(r.text).toContain('projeto não registrado')
+})
+
+test('config inválida avisa uma vez', async ($, on) => {
+  const calls = machine(on, { cwd: '/h/x', text: '{' })
+  for (let i = 0; i < 2; i++) {
+    const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+    expect(r.text).toContain('TAREFA')
+    expect(r.text).toContain('devflow.json inválido')
+  }
+  expect(calls.toast).toBe(1)
+})
+
+test('fs.read recusado usa cat', async ($, on) => {
+  const calls = machine(on, { cwd: '/h/s/d/front/SouSales_frontend', text: new Error('EACCES') })
+  const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+  expect(r.text).toContain('projetos ativos')
+  expect(calls.argv).toContainEqual(['cat', '/h/system-design/devflow.json'])
+})
+
+test('worktree resolve para o repo', async ($, on) => {
+  machine(on, { cwd: '/h/.config/superpowers/worktrees/b/feat', git: '/h/s/d/back/SouSales_backend/.git' })
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+  expect(await paneText($)).toBe('Projetos: sousales-backend')
 })
 
 test('travas de segredo', async ($, on) => {

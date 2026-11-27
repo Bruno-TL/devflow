@@ -10,6 +10,8 @@ Tarefa: $ARGUMENTS
 
 O painel do mod Devflow acompanha cada estágio sozinho, detectando a skill que você invoca. Por isso, **invoque cada skill com a ferramenta Skill** (nunca "de memória"), senão o diagrama não anda.
 
+Para configurar projetos, comunicação entre eles e guias nesta máquina, use `/devflow:setup`. O fluxo funciona sem ele.
+
 ## 0. Modos (sempre primeiro)
 
 1. Invoque `caveman:caveman`: respostas curtas e diretas durante todo o fluxo.
@@ -32,6 +34,15 @@ Siga na ordem. Só pule um estágio se o usuário pedir ou se a skill do estági
 | 7 | Finalizar | `superpowers:verification-before-completion`, depois `superpowers:finishing-a-development-branch` | verificado com evidência; integração decidida pelo usuário |
 
 ## Regras
+
+- **Projetos e guias:**
+  - Se esta skill trouxer no fim o bloco `devflow: projetos ativos`, leia o `README.md` dos guias listados antes do brainstorm. Passe os caminhos dos guias relevantes nos briefs dos subagentes de plano e build. Use o nome do projeto como `<projeto>` nos nomes de spec, plano e sdd.
+  - Se o bloco pedir para perguntar em quais projetos o usuário vai mexer, pergunte antes do estágio 1.
+  - Se o projeto não estiver registrado, siga normal. Sugira `/devflow:setup` uma vez, só se fizer sentido.
+- **Segredos:**
+  - Ler `.env`, `app/etc/env.php`, `auth.json`, `credentials.json` e afins pede confirmação. Antes, diga em uma linha por que precisa ler.
+  - Senha ou token literal no código é barrado: use variável de ambiente (`.env` + `env()`).
+  - Testes, factories, seeders e fixtures podem ter senha de exemplo. Token real com formato conhecido é barrado em qualquer lugar.
 
 - **Docs sempre em `~/docs/`** (caminho absoluto, nunca relativo ao projeto): spec em `~/docs/superpowers/specs/YYYY-MM-DD-<projeto>-<feature>.md`, plano em `~/docs/superpowers/plans/YYYY-MM-DD-<projeto>-<feature>.md`, SDD em `~/docs/superpowers/sdd/YYYY-MM-DD-<projeto>-<feature>-implementation/`. Isso substitui o `docs/superpowers/...` relativo que as skills sugerem. O mod recusa Write/Edit de spec/plano fora de `~/docs/superpowers/`.
 - **Sem SSH para staging/homolog/produção.** Nunca use `ssh`, `scp`, `sftp`, `rsync` remoto, `ssh-add` nem leia chaves (`~/.ssh`, `id_*`, `.pem`, `.ppk`). O mod bloqueia. Se precisar de algo de um servidor, peça ao usuário para rodar com `! <comando>` e colar a saída.

@@ -188,16 +188,16 @@ const paneText = async ($: any) => {
 }
 
 test('fluxo com projeto registrado', async ($, on) => {
-  machine(on, { cwd: '/h/s/d/front/SouSales_frontend', guides: ['sousales-frontend'] })
+  machine(on, { cwd: '/h/loja/front', guides: ['loja-frontend'] })
   const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
   expect(r.text).toContain('TAREFA')
   expect(r.text).toContain('devflow: projetos ativos')
-  expect(r.text).toContain('/h/system-design/sousales-frontend/docs/README.md')
-  expect(await paneText($)).toBe('Projetos: sousales-frontend')
+  expect(r.text).toContain('/h/system-design/loja-frontend/docs/README.md')
+  expect(await paneText($)).toBe('Projetos: loja-frontend')
 })
 
 test('sem config segue normal', async ($, on) => {
-  machine(on, { cwd: '/h/s/d/front/SouSales_frontend', exists: false })
+  machine(on, { cwd: '/h/loja/front', exists: false })
   const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
   expect(r.text).toContain('TAREFA')
   expect(r.text).toContain('projeto não registrado')
@@ -214,16 +214,16 @@ test('config inválida avisa uma vez', async ($, on) => {
 })
 
 test('fs.read recusado usa cat', async ($, on) => {
-  const calls = machine(on, { cwd: '/h/s/d/front/SouSales_frontend', text: new Error('EACCES') })
+  const calls = machine(on, { cwd: '/h/loja/front', text: new Error('EACCES') })
   const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
   expect(r.text).toContain('projetos ativos')
   expect(calls.argv).toContainEqual(['cat', '/h/system-design/devflow.json'])
 })
 
 test('worktree resolve para o repo', async ($, on) => {
-  machine(on, { cwd: '/h/.config/superpowers/worktrees/b/feat', git: '/h/s/d/back/SouSales_backend/.git' })
+  machine(on, { cwd: '/h/.config/superpowers/worktrees/b/feat', git: '/h/loja/back/.git' })
   await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
-  expect(await paneText($)).toBe('Projetos: sousales-backend')
+  expect(await paneText($)).toBe('Projetos: loja-backend')
 })
 
 test('travas de segredo', async ($, on) => {

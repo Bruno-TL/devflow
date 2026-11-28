@@ -9,7 +9,7 @@ const names = (r: Resolution) => (r.kind === 'active' ? r.projects.map(p => p.na
 
 test('parseConfig', async () => {
   expect(c.projects.length).toBe(4)
-  expect(byName('sousales-backend').path).toBe('/h/s/d/back/SouSales_backend')
+  expect(byName('loja-backend').path).toBe('/h/loja/back')
   for (const bad of ['{', '{"version":1}', '{"version":2,"projects":[]}',
     '{"version":1,"projects":[{"name":"x","path":"rel/x"}]}',
     '{"version":1,"projects":[{"name":"x","path":"/x"},{"name":"x","path":"/y"}]}',
@@ -19,25 +19,25 @@ test('parseConfig', async () => {
 })
 
 test('resolveProjects', async () => {
-  expect(names(resolveProjects(c, '/h/s/d/front/SouSales_frontend/src/components', '/h'))).toEqual(['sousales-frontend'])
-  expect(names(resolveProjects(c, '/h/s/d/back/SouSales_backend', '/h'))).toEqual(['sousales-backend'])
-  expect(names(resolveProjects(c, '/h/s/d', '/h'))).toEqual(['sousales-frontend', 'sousales-backend'])
+  expect(names(resolveProjects(c, '/h/loja/front/src/components', '/h'))).toEqual(['loja-frontend'])
+  expect(names(resolveProjects(c, '/h/loja/back', '/h'))).toEqual(['loja-backend'])
+  expect(names(resolveProjects(c, '/h/loja', '/h'))).toEqual(['loja-frontend', 'loja-backend'])
   expect(names(resolveProjects(c, '/h', '/h'))).toBe('home')
   expect(names(resolveProjects(c, '/tmp/x', '/h'))).toBe('none')
-  expect(names(resolveProjects(c, '/h/Sites/Docker/src-old', '/h'))).toBe('none')
+  expect(names(resolveProjects(c, '/h/ecommerce/src-old', '/h'))).toBe('none')
 })
 
 test('linkedOf nas duas direções, ignora projeto não registrado', async () => {
-  expect(linkedOf(c, [byName('sousales-frontend')]).map(l => l.project.name)).toEqual(['sousales-backend'])
-  expect(linkedOf(c, [byName('sousales-backend')]).map(l => l.project.name).sort()).toEqual(['magento', 'sousales-frontend'])
-  expect(linkedOf(c, [byName('sousales-frontend'), byName('sousales-backend')]).map(l => l.project.name)).toEqual(['magento'])
+  expect(linkedOf(c, [byName('loja-frontend')]).map(l => l.project.name)).toEqual(['loja-backend'])
+  expect(linkedOf(c, [byName('loja-backend')]).map(l => l.project.name).sort()).toEqual(['ecommerce', 'loja-frontend'])
+  expect(linkedOf(c, [byName('loja-frontend'), byName('loja-backend')]).map(l => l.project.name)).toEqual(['ecommerce'])
 })
 
 test('contextBlock', async () => {
-  const b = contextBlock(resolveProjects(c, '/h/s/d/front/SouSales_frontend', '/h'), c, '/h', n => n === 'sousales-frontend')
+  const b = contextBlock(resolveProjects(c, '/h/loja/front', '/h'), c, '/h', n => n === 'loja-frontend')
   expect(b).toContain('devflow: projetos ativos')
-  expect(b).toContain('/h/system-design/sousales-frontend/docs/README.md')
-  expect(b).toContain('sousales-backend')
+  expect(b).toContain('/h/system-design/loja-frontend/docs/README.md')
+  expect(b).toContain('loja-backend')
   expect(b).toContain('VITE_API_URL=http://localhost:8000/api')
   expect(b).toContain('sem guias')
   const home = contextBlock({ kind: 'home' }, c, '/h', () => true)
@@ -47,8 +47,8 @@ test('contextBlock', async () => {
 })
 
 test('paneLabel', async () => {
-  expect(paneLabel({ kind: 'active', projects: [byName('sousales-frontend'), byName('sousales-backend')] }))
-    .toBe('Projetos: sousales-frontend, sousales-backend')
+  expect(paneLabel({ kind: 'active', projects: [byName('loja-frontend'), byName('loja-backend')] }))
+    .toBe('Projetos: loja-frontend, loja-backend')
   expect(paneLabel({ kind: 'home' })).toBe('Projetos: a escolher')
   expect(paneLabel({ kind: 'none' })).toBe('Projeto: não registrado')
 })

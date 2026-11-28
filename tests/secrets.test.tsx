@@ -29,7 +29,7 @@ test('secretLiteral barra senha e token', async () => {
   expect(secretLiteral('$k = "sk_live_51HabcDEF123456";', '/p/app/Services/Pay.php')).not.toBeNull()
   expect(secretLiteral("const password = 'Sup3rS3cret!'", '/p/src/config.js')).toBe('password')
   expect(secretLiteral("'password' => 'Mysql#2024pw',", '/p/config/database.php')).not.toBeNull()
-  expect(secretLiteral('MYSQL_PASSWORD: sousales123', '/p/docker-compose.yml')).not.toBeNull()
+  expect(secretLiteral('MYSQL_PASSWORD: lojaPass123', '/p/docker-compose.yml')).not.toBeNull()
   expect(secretLiteral('DB_PASSWORD=RealPass9876', '/p/.env.example')).not.toBeNull()
   expect(secretLiteral('-----BEGIN RSA PRIVATE KEY-----', '/p/tests/fixtures/k.txt')).not.toBeNull()
   expect(secretLiteral(`$t = 'ghp_${T36}';`, '/p/tests/Feature/X.php')).toBe('GitHub')

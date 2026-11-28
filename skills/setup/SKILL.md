@@ -39,7 +39,18 @@ Rode `claude plugin list` e mostre só o que falta, com os comandos:
 
 ## 3. Projetos
 
-Pergunte quais projetos o dev usa nesta máquina. Para cada um:
+Antes de perguntar, procure os repositórios git da home, para o dev não esquecer nenhum:
+
+```bash
+find ~ -maxdepth 5 -name .git -not -path '*/.*/*' -not -path '*/node_modules/*' -not -path '*/vendor/*' 2>/dev/null
+```
+
+- O comando pula pastas ocultas, `node_modules` e `vendor`. Cada resultado é a pasta-mãe do `.git`.
+- Mostre a lista numerada: os projetos que já estão na config aparecem marcados como `(registrado)`, e ao lado de cada um vai a stack que você conseguir ver (`composer.json`, `package.json`, `nuxt.config.*`).
+- Pergunte quais o dev quer registrar. Ele também pode citar um projeto fora da lista, mais fundo na árvore ou fora da home.
+- Se a busca não achar nada, pergunte os caminhos direto.
+
+Para cada projeto escolhido:
 - **Nome:** slug kebab-case único, por exemplo `loja-frontend`. É o mesmo `<projeto>` dos nomes de spec, plano e sdd.
 - **Caminho:** guarde sempre o caminho absoluto Linux. Converta antes:
   - `Z:\home\u\x` → `/home/u/x`

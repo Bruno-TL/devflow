@@ -5,7 +5,7 @@ export const CFG = {
     { name: 'ecommerce', path: '/h/ecommerce/src', stack: 'magento2' },
     { name: 'loja-frontend', path: '/h/loja/front', stack: 'vue3', claudeMd: true },
     { name: 'loja-backend', path: '/h/loja/back/', stack: 'laravel12' },
-    { name: 'calculadora', path: '/h/new-store' },
+    { name: 'calculadora', path: '/h/calculadora' },
   ],
   links: [
     { from: 'loja-frontend', to: 'loja-backend', via: 'url', detail: 'VITE_API_URL=http://localhost:8000/api' },

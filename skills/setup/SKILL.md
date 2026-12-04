@@ -1,7 +1,7 @@
 ---
 name: setup
 description: Configura o devflow nesta máquina — projetos, como se comunicam, CLAUDE.md, guias de system-design e plugins. Use em /devflow:setup, ou quando o usuário pedir para configurar o devflow, registrar um projeto ou atualizar os guias de um projeto.
-argument-hint: [po | o que mudar]
+argument-hint: [po | qa | o que mudar]
 ---
 
 # Devflow setup
@@ -20,8 +20,9 @@ Use sempre o caminho absoluto. Descubra a home com `echo $HOME`.
 
 Leia `~/system-design/devflow.json` com Read.
 - **Modo PO:** se `mode` for `po`, se o argumento for `po` (`/devflow:setup po`), ou se o usuário pedir setup de PO, siga a seção **"Modo PO"** (mais abaixo) e **pule os passos 3 a 6 do Dev**. Nos outros casos, siga o caminho Dev abaixo.
+- **Modo QA:** se `mode` for `qa`, se o argumento for `qa` (`/devflow:setup qa`), ou se o usuário pedir setup de QA, siga a seção **"Modo QA"** (mais abaixo) e **pule os passos 3 a 6 do Dev**.
 - **Se existe:** mostre um resumo com os projetos (nome, caminho, stack), os links e quais projetos já têm `docs/README.md`. Pergunte o que mudar: adicionar projeto, remover, editar links, atualizar guias ou revisar plugins. Faça só os passos que valem para a resposta.
-- **Se não existe:** pergunte "Dev ou PO?". PO segue a seção "Modo PO"; Dev faz o setup do zero, passos 2 a 7.
+- **Se não existe:** pergunte "Dev, PO ou QA?". PO segue a seção "Modo PO", QA a seção "Modo QA"; Dev faz o setup do zero, passos 2 a 7.
 
 ## 2. Plugins
 
@@ -107,21 +108,30 @@ Monte `~/system-design/devflow.json` neste formato. Mostre o arquivo e grave dep
     "systemDesignRepo": "git@github.com:empresa/system-design.git",
     "jira": { "loja-backend": { "site": "empresa.atlassian.net", "project": "NFL" } },
     "branches": { "loja-backend": { "production": "main", "staging": "staging", "homolog": "homolog" } }
+  },
+  "qa": {
+    "systemDesignRepo": "git@github.com:empresa/system-design.git",
+    "envs": { "loja-backend": { "staging": "https://staging.loja.com", "homolog": "https://homolog.loja.com", "production": "https://loja.com" } },
+    "cypress": { "loja-frontend": "/home/u/projetos/loja-frontend/cypress" },
+    "postman": { "loja-backend": "/home/u/projetos/loja-postman" },
+    "jira": { "loja-backend": { "site": "empresa.atlassian.net", "project": "NFL" } }
   }
 }
 ```
 
 Regras do arquivo:
 - `version` é `1`.
-- `mode` é `dev`, `po` ou `qa`. Ausente = `dev`. Preserve o valor que já existe. Ele só muda com `/devflow:mode` ou no fim do setup do PO (P7).
-- `configured` lista os modos cujo setup terminou nesta máquina. **No fim de qualquer caminho (Dev ou PO), acrescente o modo sem duplicar** e preserve os que já estavam. Config antiga sem `configured` e sem `po`, com projetos, conta como `["dev"]`.
+- `mode` é `dev`, `po` ou `qa`. Ausente = `dev`. Preserve o valor que já existe. Ele só muda com `/devflow:mode` ou no fim do setup do PO (P7) ou do QA (Q9).
+- `configured` lista os modos cujo setup terminou nesta máquina. **No fim de qualquer caminho (Dev, PO ou QA), acrescente o modo sem duplicar** e preserve os que já estavam. Config antiga sem `configured` e sem `po`, com projetos, conta como `["dev"]`.
 - `po` só existe depois do setup do PO (campos `systemDesignRepo`, `jira` e `branches`, todos opcionais). Preserve o que já houver ao gravar pelo caminho Dev, e, ao gravar pelo caminho PO, siga o P7 (merge, sem perder projetos Dev nem `links`).
 - Cada `name` é kebab-case e único.
 - `path` é absoluto, sem `/` no fim.
 - `via` é `docker`, `url`, `ngrok` ou `outro`.
 - Um JSON inválido é ignorado pelo mod, e o fluxo segue sem guias.
 
-(No exemplo acima o bloco `po` aparece só como ilustração; num setup Dev ele não é criado.)
+- `qa` só existe depois do setup do QA (campos `systemDesignRepo`, `envs`, `cypress`, `postman` e `jira`, todos opcionais; URLs `http(s)://`). `envs[projeto]` tem `staging`, `homolog` e `production`: a `production` é a que a trava do QA usa. `cypress` e `postman` mapeiam projeto → pasta e só existem se o QA tem e usa a ferramenta. Preserve o bloco ao gravar pelos outros caminhos e, pelo QA, siga o Q9.
+
+(No exemplo acima os blocos `po` e `qa` aparecem só como ilustração; num setup Dev eles não são criados.)
 
 Ao terminar, diga que a config vale a partir do próximo `/devflow:devflow`, porque o mod relê o arquivo sempre que o fluxo começa.
 
@@ -188,3 +198,49 @@ Rode `pandoc --version`. Se faltar, mostre `sudo apt install pandoc` e rode **s�
 Monte o `devflow.json` no formato do passo 7 do Dev. Se já existir, faça **merge**: `projects` por `name` (acrescenta ou atualiza os do PO e mantém os projetos Dev existentes), `links` intactos, `po` mesclado (`systemDesignRepo`, `jira` e `branches` por projeto). Acrescente `"po"` em `configured` sem duplicar e defina `mode: "po"`. Sem arquivo, crie com `links: []`. Mostre o arquivo e grave depois da confirmação.
 
 Ao terminar, diga que o painel já atualiza e que o fluxo começa com `/devflow:po <atividade>`.
+
+## Modo QA
+
+Substitui os passos 3 a 6 do Dev. Continua **uma pergunta por vez**, e só grava com confirmação. O QA não precisa de caveman, ponytail nem Superpowers. O Claude do QA nunca toca no banco de dados nem executa nada em Production.
+
+### Q1. Plugins
+
+Nenhum plugin é obrigatório além do conector Atlassian (Q7). Recomende a extensão do Chrome (claude-in-chrome) para o navegador. Rode `claude plugin list` só se o QA quiser conferir.
+
+### Q2. System-design
+
+Igual ao **P2 do PO**: clone ou `pull --ff-only`, parar se o remoto for outro, e `devflow.json` no `.git/info/exclude`.
+
+### Q3. Projetos
+
+Liste as pastas de `~/system-design/` que têm `docs/README.md` e pergunte quais o QA vai testar.
+
+### Q4. Código
+
+Igual ao **P4 do PO**, **sem** o mapa de branches (o QA testa ambientes, não código): clone raso, só leitura, e o projeto vai para `projects` (`name`, `path` absoluto, `stack`).
+
+### Q5. Ambientes
+
+Para cada projeto, peça a URL de **staging**, **homolog** e **production** e grave em `qa.envs[projeto]` (`http(s)://`). Ambiente que o projeto não tem fica de fora. **Production é obrigatória quando o projeto tem Production**: avise o QA que é ela que a trava usa para barrar o Claude (comandos, WebFetch, navegador e MCP em hosts de Production). Sem nenhuma URL de Production configurada, Cypress, newman, WebFetch e Chrome passam a pedir confirmação.
+
+### Q6. Cypress e Postman (opcionais)
+
+O QA hoje pode não ter repositório próprio de Cypress. Para **cada ferramenta e projeto**, pergunte se o QA **tem e quer usar** no fluxo. Só com "sim":
+1. Peça a pasta (`qa.cypress[projeto]` ou `qa.postman[projeto]`; caminho absoluto).
+2. Confira com `npx cypress --version` / `npx newman --version` dentro da pasta. Se faltar, ofereça instalar e rode **só com aprovação** (a trava só deixa instalar dentro dessas pastas).
+
+Sem "sim", **não grave a chave** e o fluxo segue sem a ferramenta.
+
+### Q7. Jira
+
+Igual ao **P5 do PO**, gravando o destino padrão em `qa.jira[projeto] = { site, project }`.
+
+### Q8. Exportação
+
+Igual ao **P6 do PO** (`pandoc --version`; instalar só com aprovação).
+
+### Q9. Gravar
+
+Igual ao **P7 do PO**, com `qa` no lugar de `po`: merge em `projects` por `name` (mantém os projetos Dev e PO), `links` intactos, `qa` mesclado (`systemDesignRepo`, `envs`, `cypress`, `postman` e `jira` por projeto), sem apagar o bloco `po`. Acrescente `"qa"` em `configured` sem duplicar e defina `mode: "qa"`. Sem arquivo, crie com `links: []`. Mostre o arquivo e grave depois da confirmação. Mudar depois os alvos de `qa` no `devflow.json` pede confirmação do QA (trava).
+
+Ao terminar, diga que o painel já atualiza e que o fluxo começa com `/devflow:qa <CHAVE-JIRA>`.

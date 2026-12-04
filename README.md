@@ -40,7 +40,7 @@ Um painel lateral mostra o estágio atual, o uso de contexto e os limites de uso
    /devflow:setup
    ```
 
-   O setup pergunta se você é Dev ou PO. PO pode ir direto com `/devflow:setup po`.
+   O setup pergunta se você é Dev, PO ou QA. PO e QA podem ir direto com `/devflow:setup po` e `/devflow:setup qa`.
 
    O setup confere os plugins (Superpowers, caveman, ponytail), pergunta quais projetos você usa e onde eles ficam, quais conversam entre si e por onde (docker, URL, ngrok), e oferece gerar os guias de system-design de cada projeto a partir do código.
 
@@ -58,7 +58,7 @@ Quando a sessão está dentro de um projeto registrado, ou numa pasta que conté
 
 ## Modos
 
-O devflow tem três modos: **Dev** (o fluxo acima), **PO** e **QA** (em breve). O modo vale para a máquina e fica em `~/system-design/devflow.json`.
+O devflow tem três modos: **Dev** (o fluxo acima), **PO** e **QA**. O modo vale para a máquina e fica em `~/system-design/devflow.json`.
 
 - `/devflow:mode` mostra o modo atual e o status de cada um (Ativo, Configurado, Inativo).
 - `/devflow:mode po|dev|qa` troca de modo. Sair do PO pede confirmação, porque as travas dele saem.
@@ -98,6 +98,40 @@ Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), ma
 | `pandoc` | Gerar o .docx | Não |
 | `product-management` / `engineering` (opcionais) | Skills extras da Anthropic | Os MCPs embutidos (Slack, Linear, Notion...) enviariam dados. Só use com `deniedMcpServers` gravado **antes** de instalar; o setup guia o passo a passo |
 
+## Modo QA
+
+Para quem testa as atividades sem mexer no código. Entrada: `/devflow:qa <CHAVE>` ou "use o fluxo de testes". O ciclo 1 roda em 6 estágios, uma pergunta por vez, em pt-BR e sem caveman/ponytail:
+
+1. Contexto (atividade e comentários no Jira, guias do system-design; retoma o documento se já existir)
+2. Plano de teste (critérios do PO, passos do Dev e regressão em volta; o documento já nasce aqui)
+3. Execução (Cypress/newman ou Chrome em staging/homolog; casos manuais e queries ficam com o QA)
+4. Aprovação (sempre do QA)
+5. Documento
+6. Entrega (baixar `.docx` e/ou enviar ao Jira, com confirmação)
+
+**Production:** `/devflow:qa producao <CHAVE>`, em sessão nova, depois do deploy. O Claude mostra o roteiro um passo por vez; o QA testa e informa. Com confirmação, registra a validação no documento e comenta no Jira. Falha em Production nunca vira "validado".
+
+**Quem faz o quê:**
+- **Claude:** lê o Jira e os guias, monta o plano, roda Cypress/newman ou o Chrome em staging/homolog, escreve o documento e redige o bug (para o Dev, por conversa).
+- **QA:** roda as queries do Dev, testa o que é manual, valida em Production e aprova o ciclo 1.
+
+Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, só leitura), as URLs de staging/homolog/production, Cypress/Postman (só se você tem e quer usar), o conector Atlassian e o pandoc. Tudo vai para o bloco `qa` do `devflow.json`.
+
+**Travas do QA** (mensagens começam com `devflow (QA):`):
+- **Banco de dados:** qualquer cliente ou MCP de banco é barrado, até para leitura.
+- **Production:** comando, WebFetch, navegação do Chrome ou entrada de MCP com host de Production (inclusive `www.`) é barrado. Tools do Jira/Atlassian passam, porque só carregam texto.
+- **Aba do Chrome em Production:** trava as outras ações do Chrome até navegar para staging/homolog.
+- **Computer-use:** barrado.
+- **Sem hosts de Production configurados:** Cypress, newman, WebFetch e Chrome pedem confirmação.
+- **Cypress/newman** (também `npm run` de scripts `cy`, `e2e` ou `newman`) sem alvo explícito de staging/homolog pedem confirmação.
+- **Código dos projetos é só leitura**, exceto as pastas de Cypress/Postman configuradas. Instalar dependências só é liberado (com confirmação) dentro dessas pastas.
+- **Git:** `commit` e `push` são barrados.
+- **Jira:** editar, transicionar e comentar pedem confirmação.
+- **Config:** sair do modo QA ou mudar os alvos de `qa` no `devflow.json` pede confirmação.
+- As travas protegem contra engano do Claude; não são uma sandbox.
+
+**Dev, estágio Finalizar:** depois da verificação e antes de decidir a integração, o fluxo Dev pergunta se a mudança vai para o QA. Se sim, gera o "Como testar" (atividade, ambiente, pré-requisitos, massa de dados com queries SQL para o QA rodar, passos com resultado esperado, fluxos em volta e como desfazer os dados). Com o conector Atlassian e a confirmação do Dev, comenta o conteúdo em texto na atividade (é o que o Claude do QA lê) e anexa o `.md`; sem conector, mostra o caminho e pede para anexar. O Dev não executa as queries.
+
 ## Onde fica cada coisa
 
 | O quê | Onde |
@@ -106,6 +140,8 @@ Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), ma
 | Guias por projeto | `~/system-design/<projeto>/docs/` (índice em `README.md`) |
 | Specs, planos e artefatos de execução | `~/docs/superpowers/{specs,plans,sdd}/` |
 | Documentos do PO | `~/docs/po/<projeto>/` |
+| Documentos do QA (ciclo 1) | `~/docs/qa/<projeto>/YYYY-MM-DD-<CHAVE>-ciclo1.md` |
+| "Como testar" do Dev | `~/docs/dev/<projeto>/YYYY-MM-DD-<CHAVE>-como-testar.md` |
 
 ## Travas de segurança
 
@@ -122,9 +158,11 @@ Valem sempre, com ou sem setup, inclusive em subagentes.
 | Comando | O que faz |
 |---|---|
 | `/devflow:devflow <tarefa>` | Inicia o fluxo |
-| `/devflow:setup` | Configura ou atualiza projetos, guias e plugins (Dev ou PO) |
+| `/devflow:setup` | Configura ou atualiza projetos, guias e plugins (Dev, PO ou QA) |
 | `/devflow:mode [po\|dev\|qa]` | Mostra ou troca o modo |
 | `/devflow:po <atividade>` | Inicia o fluxo do PO |
+| `/devflow:qa <CHAVE>` | Inicia o ciclo 1 do QA |
+| `/devflow:qa producao <CHAVE>` | Registra a validação em Production |
 | `/devflow-pane` | Abre o painel |
 | `/devflow-stage <id>` | Marca o estágio à mão |
 | `/devflow-reset` | Zera o diagrama |

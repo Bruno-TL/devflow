@@ -89,12 +89,12 @@ Invoque `pre-mortem`. Procure lacunas, contradições com o código, riscos e d�
 
 Só depois do aceite confirmado.
 
-1. Use `po.jira[projeto]` (`site`, `project`) como sugestão. Pelo conector da Atlassian, liste os projetos e os tipos de item disponíveis. O PO escolhe (tipo padrão "Tarefa").
+1. Use `po.jira[projeto]` (`site`, `project`) como sugestão. Pelo conector da Atlassian, liste os projetos (`listJiraProjects`) e os tipos de item (`listJiraProjectIssueTypesMetadata`). O PO escolhe (tipo padrão "Tarefa").
 2. **Mostre** projeto, tipo, título e descrição. **Só crie depois que o PO confirmar.**
 3. A descrição é o documento inteiro, com a linha `Aceite: <nome>, <data>` no topo.
-   Acima de ~30 mil caracteres, envie o resumo (seções 1 a 3, 6, 7, 10 e 14) e peça ao PO para anexar o .docx completo à mão.
+   O formato aceito (Markdown ou ADF) e o limite de tamanho não são documentados. Acima de ~30 mil caracteres, envie o resumo (seções 1 a 3, 6, 7, 10 e 14) e anexe o .docx completo (passo 6).
 4. Crie a atividade com a tool MCP da Atlassian de criar issue.
 5. Grave o link no campo `Jira:` da Identificação e mostre o link ao PO. Esse Edit mexe num documento já assinado, então o mod vai pedir autorização: avise o PO antes, dizendo que é só para registrar o link do Jira, e peça que autorize.
-6. O conector pode não anexar arquivos. Nesse caso, peça ao PO para anexar à mão o .docx/PDF assinado à atividade.
+6. Anexe o .docx assinado à atividade com `uploadAttachmentToJiraIssue` (a tool pode pedir autorização). Só se essa tool não existir, peça ao PO para anexar à mão.
 
 Editar ou transicionar uma atividade já criada pede autorização do usuário.

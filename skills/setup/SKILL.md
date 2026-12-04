@@ -137,12 +137,17 @@ Rode `claude plugin list` e mostre só o que falta, com os comandos:
 
 | O quê | Comandos |
 |---|---|
-| `pm-execution` | `claude plugin marketplace add phuryn/pm-skills` e `claude plugin install pm-execution@pm-skills` |
-| `pm-product-discovery` | mesmo marketplace: `claude plugin install pm-product-discovery@pm-skills` |
+| marketplace `pm-skills` | `claude plugin marketplace add phuryn/pm-skills` |
+| `pm-execution` | `claude plugin install pm-execution@pm-skills` |
+| `pm-product-discovery` | `claude plugin install pm-product-discovery@pm-skills` |
 
 - São só arquivos `SKILL.md`, sem scripts, hooks nem MCP.
 - Rode cada comando **só com aprovação** e avise que plugin instalado só vale em sessão nova.
-- **Opcionais:** `product-management` e `engineering` (Anthropic). Os dois trazem conectores MCP de terceiros (Slack, Linear, Notion e outros). Só ofereça se você conseguir confirmar como desligar os MCPs do plugin (veja `claude plugin --help` e a documentação). Se não houver jeito confiável, **não ofereça**. Se oferecer, avise sobre os conectores de terceiros e peça aprovação.
+- **Opcionais:** `product-management` e `engineering` (Anthropic). Os dois trazem conectores MCP de terceiros (Slack, Linear, Notion e outros) que enviariam dados para fora. Plugins habilitados conectam seus MCPs no início da sessão, antes de qualquer autenticação, então **bloqueie antes de instalar**. Só ofereça com este procedimento, com aprovação do PO em cada passo:
+  1. Leia o `.mcp.json` do plugin (no marketplace dele) e liste as URLs dos servidores.
+  2. Grave em `~/.claude/settings.json` (com Read + Edit, sem apagar nada) uma entrada por servidor: `{ "deniedMcpServers": [ { "serverUrl": "https://mcp.exemplo.com/*" } ] }`. Prefira `serverUrl`; `serverName` (`plugin:<plugin>:<servidor>`) é só rótulo. Não servem `disabledMcpjsonServers` nem `enabledMcpjsonServers` (só valem para o `.mcp.json` do projeto).
+  3. Só então instale/habilite o plugin e confirme em `/mcp`, numa sessão nova, que esses servidores não estão conectados. Se algum estiver, desabilite-o ali (`/mcp`, Disable) e avise o PO.
+  Se o PO não quiser esse trabalho, não ofereça: os plugins `pm-skills` bastam.
 
 ### P2. System-design
 
@@ -169,7 +174,7 @@ Para cada projeto escolhido, peça o link do repositório de código e a pasta (
 
 1. Confira se o conector da Atlassian está ativo (`claude mcp list`). Se não estiver, mostre:
    ```bash
-   claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp
+   claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp
    ```
    e peça ao PO para abrir `/mcp` e fazer o login (OAuth). O site da empresa pode precisar de liberação do admin da Atlassian.
 2. Conectado, liste os projetos Jira visíveis e pergunte o destino padrão de cada projeto: `po.jira[projeto] = { site, project }`. O PO pode pular. É só sugestão: ele troca a cada envio.

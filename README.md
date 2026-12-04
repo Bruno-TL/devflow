@@ -54,6 +54,47 @@ ou escreva "use o fluxo de desenvolvimento para <tarefa>".
 
 Quando a sessão está dentro de um projeto registrado, ou numa pasta que contém projetos registrados, o fluxo carrega os guias desses projetos e dos que conversam com eles. Se a sessão estiver na home, o fluxo pergunta em quais projetos você vai mexer. Em pasta que não está registrada, o fluxo funciona do mesmo jeito, só que sem guias.
 
+## Modos
+
+O devflow tem três modos: **Dev** (o fluxo acima), **PO** e **QA** (em breve). O modo vale para a máquina e fica em `~/system-design/devflow.json`.
+
+- `/devflow:mode` mostra o modo atual e o status de cada um (Ativo, Configurado, Inativo).
+- `/devflow:mode po|dev|qa` troca de modo. Sair do PO pede confirmação, porque as travas dele saem.
+- O painel lateral mostra os três modos com o status de cada um.
+
+## Modo PO
+
+Para quem define atividades sem mexer no código. Roda em 6 estágios, uma pergunta por vez:
+
+1. Contexto (guias do system-design e leitura do código)
+2. Descoberta
+3. Documento
+4. Revisão
+5. Aceite (gera o .docx com pandoc)
+6. Jira (cria a atividade e anexa o .docx assinado)
+
+Setup: `/devflow:setup` no caminho PO clona o system-design e os projetos (só leitura), mapeia as branches Production/Staging/Homolog, confere o conector Atlassian e o pandoc. Depois, `/devflow:po <atividade>`.
+
+**Onde fica o documento:** `~/docs/po/<projeto>/YYYY-MM-DD-<slug>.md` (e o `.docx` ao lado).
+
+**Travas do PO:**
+- Escrita só em `~/docs/po/`, `~/system-design/` e na memória do Claude. Código dos projetos, `git commit/pull/merge`, `npm install` e afins são barrados.
+- GitHub só leitura (criar PR, push e semelhantes são barrados, também via conector).
+- Editar, mover ou apagar no Jira pede autorização, inclusive pelo gateway `executeWrite`/`executeDestructive`. Criar atividade e anexar arquivo passam.
+- Documento com `Status: assinado` não é alterado sem autorização. Mudança vira `-v2`.
+- Trocar para Dev/QA pede confirmação.
+
+**Acesso:** o PO precisa de permissão de leitura no repositório privado do GitHub deste mod e no do system-design.
+
+### Plugins e conectores do PO
+
+| O quê | Para quê | Envia dados? |
+|---|---|---|
+| `pm-skills` (`pm-execution`, `pm-product-discovery`) | Skills de descoberta e documento | Não: só skills em Markdown, sem scripts, hooks nem MCP |
+| Atlassian MCP (`https://mcp.atlassian.com/v2/mcp`) | Criar a atividade e anexar o .docx no Jira | Sim, só para o seu site Jira, via OAuth (`/mcp`) |
+| `pandoc` | Gerar o .docx | Não |
+| `product-management` / `engineering` (opcionais) | Skills extras da Anthropic | Os MCPs embutidos (Slack, Linear, Notion...) enviariam dados. Só use com `deniedMcpServers` gravado **antes** de instalar; o setup guia o passo a passo |
+
 ## Onde fica cada coisa
 
 | O quê | Onde |
@@ -61,6 +102,7 @@ Quando a sessão está dentro de um projeto registrado, ou numa pasta que conté
 | Config da máquina | `~/system-design/devflow.json` |
 | Guias por projeto | `~/system-design/<projeto>/docs/` (índice em `README.md`) |
 | Specs, planos e artefatos de execução | `~/docs/superpowers/{specs,plans,sdd}/` |
+| Documentos do PO | `~/docs/po/<projeto>/` |
 
 ## Travas de segurança
 
@@ -77,7 +119,9 @@ Valem sempre, com ou sem setup, inclusive em subagentes.
 | Comando | O que faz |
 |---|---|
 | `/devflow:devflow <tarefa>` | Inicia o fluxo |
-| `/devflow:setup` | Configura ou atualiza projetos, guias e plugins |
+| `/devflow:setup` | Configura ou atualiza projetos, guias e plugins (Dev ou PO) |
+| `/devflow:mode [po\|dev\|qa]` | Mostra ou troca o modo |
+| `/devflow:po <atividade>` | Inicia o fluxo do PO |
 | `/devflow-pane` | Abre o painel |
 | `/devflow-stage <id>` | Marca o estágio à mão |
 | `/devflow-reset` | Zera o diagrama |

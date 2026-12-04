@@ -218,7 +218,7 @@ const FINISH_CMD = /\bgit\s+push\b|\bgh\s+pr\s+create\b/
 const REVIEW_AGENT = /review|revis/i
 
 const PANDOC_CMD = /\bpandoc\b/
-const JIRA_CREATE = /^mcp__.*atlassian.*create.*issue/i
+const JIRA_CREATE = /^mcp__.*(atlassian.*create.*issue|createJiraIssue|jira_create_issue)/i
 
 function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>): [string, string] | null {
   if (mode === 'po') {
@@ -339,9 +339,9 @@ export const register: Register = on => {
     if (name === 'devflow') {
       const { current } = await loadRole($)
       if (current === 'po') {
-        const r = await next(e)
+        // só o aviso: o texto da skill Dev manda ligar caveman/ponytail antes do devflow:po
         return {
-          text: `${r.text}\n\ndevflow: modo PO ativo. Não siga o fluxo Dev: invoque a skill "devflow:po" com a ferramenta Skill, passando a mesma tarefa.`,
+          text: `devflow: modo PO ativo. Não siga o fluxo Dev: invoque a skill "devflow:po" com a ferramenta Skill, passando a mesma tarefa.`,
         }
       }
       await update($, flow, () => EMPTY_FLOW)

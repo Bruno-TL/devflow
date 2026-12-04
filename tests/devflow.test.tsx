@@ -282,8 +282,9 @@ test('config antiga = Dev ativo sem falta setup', async ($, on) => {
 
 test('modo PO redireciona devflow e skills PO movem o painel', async ($, on) => {
   machine(on, { cwd: '/h', text: PO_CFG })
-  const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+  const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA caveman' })
   expect(r.text).toContain('devflow:po')
+  expect(r.text).not.toContain('caveman')
   await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
   await $.skill.prompt({ skill: 'pm-execution:user-stories', text: 'x' })
   expect(await stageLine($)).toContain('3')
@@ -300,6 +301,14 @@ test('atividade PO: pandoc → Aceite, criar issue → Jira', async ($, on) => {
   await $.tool.call({ tool: 'Bash', command: 'pandoc a.md -o a.docx' } as any)
   expect(await stageLine($)).toContain('5')
   await $.tool.call({ tool: 'mcp__atlassian__createJiraIssue' } as any)
+  expect(await stageLine($)).toContain('6')
+})
+
+test('atividade PO: createJiraIssue de conector UUID → Jira', async ($, on) => {
+  machine(on, { cwd: '/h', text: PO_CFG })
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  await $.tool.call({ tool: 'mcp__1a59c906-04da__createJiraIssue' } as any)
   expect(await stageLine($)).toContain('6')
 })
 

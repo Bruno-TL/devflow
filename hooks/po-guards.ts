@@ -27,6 +27,7 @@ export function poWrite(path: string, home: string): Verdict {
     p === `${home}/system-design/devflow.json` ||
     p === `${home}/system-design/.git/info/exclude` ||
     inside(p, `${home}/.claude/projects`) ||
+    inside(p, `${home}/.claude/plans`) ||
     inside(p, '/tmp')
   return ok ? null : deny(`escrever em ${path}`)
 }
@@ -184,7 +185,6 @@ export function poMcp(tool: string): Verdict {
 }
 
 export const isSigned = (text: string) => /^[ \t]*(?:[-*>][ \t]*)*(?:\*\*)?Status(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*assinado\b/mi.test(text)
-export const downgrade = (content: string) => /"mode"\s*:\s*"(dev|qa)"/.test(content)
 
 export const normalize = (path: string, home: string) => resolve(path, home, home)
 

@@ -1,12 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 
-import { downgrade, isSigned, poBash, poMcp, poWrite } from '../hooks/po-guards'
+import { isSigned, poBash, poMcp, poWrite } from '../hooks/po-guards'
 
 const P = ['/h/loja/front', '/h/loja/back']
 const D = (c: string, cwd = '/h/loja/front') => poBash(c, cwd, '/h', P)?.decision
 
 test('poWrite', () => {
-  for (const ok of ['/h/docs/po/loja/2026-12-04-x.md', '/h/system-design/devflow.json', '/h/system-design/.git/info/exclude', '/h/.claude/projects/-h/memory/a.md', '/tmp/claude-1000/x/s.md'])
+  for (const ok of ['/h/docs/po/loja/2026-12-04-x.md', '/h/system-design/devflow.json', '/h/system-design/.git/info/exclude', '/h/.claude/projects/-h/memory/a.md', '/h/.claude/plans/x.md', '/tmp/claude-1000/x/s.md'])
     expect(poWrite(ok, '/h')).toBeNull()
   for (const no of ['/h/loja/front/src/a.js', '/h/system-design/loja/docs/README.md', '/h/outro/x.txt', '/h/docs/po/../../loja/a.md'])
     expect(poWrite(no, '/h')?.decision).toBe('deny')
@@ -80,7 +80,7 @@ test('poMcp', () => {
     expect(poMcp(t)).toBeNull()
 })
 
-test('isSigned e downgrade', () => {
+test('isSigned', () => {
   expect(isSigned('# Doc\n\nStatus: assinado\n')).toBe(true)
   expect(isSigned('Status: rascunho')).toBe(false)
   expect(isSigned('- Status: assinado')).toBe(true)
@@ -88,7 +88,4 @@ test('isSigned e downgrade', () => {
   expect(isSigned('- **Status**: assinado')).toBe(true)
   expect(isSigned('- Status: rascunho')).toBe(false)
   expect(isSigned('Notas: será assinado depois')).toBe(false)
-  expect(downgrade('{"version":1,"mode": "dev"}')).toBe(true)
-  expect(downgrade('"mode":"qa"')).toBe(true)
-  expect(downgrade('"mode": "po"')).toBe(false)
 })

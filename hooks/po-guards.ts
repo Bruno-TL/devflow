@@ -93,7 +93,6 @@ function parse(cmd: string): Seg[] {
   return segs
 }
 
-const GH_VERB = /^(create|edit|merge|close|comment|delete|fork|reopen)$/
 const GIT_MUT = new Set(['apply', 'am', 'commit', 'cherry-pick', 'rebase', 'revert', 'stash', 'restore', 'add', 'reset', 'clean', 'rm', 'mv'])
 const DEP_VERB = /^(install|i|ci|update|upgrade|add|require|remove|uninstall)$/
 const opt = (a: string) => a.startsWith('-')
@@ -130,13 +129,15 @@ function checkSeg(words: string[], out: string[], cwd: string, home: string, roo
     return null
   }
   if (c === 'gh') {
-    if (/^(pr|issue|release|gist|repo)$/.test(a[0] ?? '') && GH_VERB.test(a[1] ?? '')) return deny(`gh ${a[0]} ${a[1]} (GitHub)`)
+    // deny por padrão: só leitura passa
+    if (!a[0] || opt(a[0]) || /^(search|status|browse)$/.test(a[0]) || (a[0] === 'auth' && a[1] === 'status')) return null
     if (a[0] === 'api') {
       const m = a.findIndex(x => /^(-X|--method)$/.test(x))
       const method = m >= 0 ? a[m + 1] : (a.find(x => /^(-X|--method=)./.test(x)) ?? '').replace(/^(-X|--method=)/, '')
-      if ((method && method.toUpperCase() !== 'GET') || a.some(x => /^(-f|-F|--field|--raw-field)/.test(x))) return deny('gh api de escrita (GitHub)')
+      if ((method && method.toUpperCase() !== 'GET') || a.some(x => /^(-f|-F|--field|--raw-field|--input)/.test(x))) return deny('gh api de escrita (GitHub)')
+      return null
     }
-    return null
+    return /^(view|list|status|diff|checks)$/.test(a[1] ?? '') ? null : deny(`gh ${a[0]} ${a[1] ?? ''} (GitHub)`)
   }
   if (/^(npm|pnpm|yarn|composer|pip3?)$/.test(c) && DEP_VERB.test(a.find(x => !opt(x)) ?? '')) return deny(`${c} ${a.find(x => !opt(x))}`)
 
@@ -169,10 +170,15 @@ export function poBash(cmd: string, cwd: string, home: string, paths: string[]):
   return null
 }
 
+const GH_WRITE = /^(create_pull_request|push_files|create_or_update_file|merge_pull_request|create_issue|add_issue_comment|create_branch|create_repository|fork_repository|delete_file|update_pull_request|update_pull_request_branch|create_pull_request_review|add_pull_request_review_comment|issue_write|pull_request_review_write|sub_issue_write)$/
+const ATL_WRITE = /^((jira|confluence)_)?(edit|update|transition|delete|add|remove|assign|link|move|archive)/i
+
+// Classifica pelo servidor e também pelo nome da ação: conectores aparecem como UUID ou MCP_DOCKER.
 export function poMcp(tool: string): Verdict {
   const [server = '', action = ''] = tool.replace(/^mcp__/, '').split('__')
+  if (GH_WRITE.test(action.toLowerCase())) return deny(`${action} (GitHub)`)
   if (/github/i.test(server) && !/^(get|list|search|read|view|download|check|find)/i.test(action)) return deny(`${action} (GitHub)`)
-  if (/atlassian|jira|confluence/i.test(server) && /^(edit|update|transition|delete|add|remove|assign|link|move|archive)/i.test(action)) return ask(action)
+  if ((/atlassian|jira|confluence/i.test(server) || /jira|confluence/i.test(action)) && ATL_WRITE.test(action)) return ask(action)
   return null
 }
 

@@ -9,13 +9,46 @@ export type PoConfig = {
   jira?: Record<string, { site: string; project: string }>
   branches?: Record<string, Partial<Record<Env, string>>>
 }
-export type Config = { version: 1; projects: Project[]; links: Link[]; mode: Mode; configured: Mode[]; po?: PoConfig }
+export type QaConfig = {
+  systemDesignRepo?: string
+  envs?: Record<string, Partial<Record<Env, string>>>
+  cypress?: Record<string, string>
+  postman?: Record<string, string>
+  jira?: Record<string, { site: string; project: string }>
+}
+export type QaTargets = { prodHosts: string[]; safeHosts: string[]; testRoots: string[] }
+export type Config = { version: 1; projects: Project[]; links: Link[]; mode: Mode; configured: Mode[]; po?: PoConfig; qa?: QaConfig }
 export type Resolution = { kind: 'active'; projects: Project[] } | { kind: 'home' } | { kind: 'none' }
 
 const VIAS = new Set(['docker', 'url', 'ngrok', 'outro'])
 const MODES = new Set(['dev', 'po', 'qa'])
 const isObj = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
 const isStr = (v: unknown): v is string => typeof v === 'string'
+
+const ENVS = new Set<string>(['production', 'staging', 'homolog'])
+const strMap = (v: any, ok: (s: string) => boolean) => isObj(v) && Object.values(v).every(x => isStr(x) && ok(x))
+
+function validQa(q: any): boolean {
+  return isObj(q) && (q.systemDesignRepo === undefined || isStr(q.systemDesignRepo)) &&
+    (q.jira === undefined || isObj(q.jira)) &&
+    (q.cypress === undefined || strMap(q.cypress, s => s.startsWith('/'))) &&
+    (q.postman === undefined || strMap(q.postman, s => s.startsWith('/'))) &&
+    (q.envs === undefined || (isObj(q.envs) && Object.values(q.envs).every((e: any) =>
+      isObj(e) && Object.keys(e).every(k => ENVS.has(k)) && strMap(e, s => /^https?:\/\//.test(s)))))
+}
+
+const hostOf = (u: string) => (/^https?:\/\/([^/:?#]+)/i.exec(u)?.[1] ?? '').toLowerCase()
+
+export function qaTargets(cfg: Config | null): QaTargets {
+  const out: QaTargets = { prodHosts: [], safeHosts: [], testRoots: [] }
+  const q = cfg?.qa
+  for (const e of Object.values(q?.envs ?? {})) {
+    if (e.production) out.prodHosts.push(hostOf(e.production))
+    for (const k of ['staging', 'homolog'] as const) if (e[k]) out.safeHosts.push(hostOf(e[k]!))
+  }
+  for (const r of [...Object.values(q?.cypress ?? {}), ...Object.values(q?.postman ?? {})]) out.testRoots.push(r.replace(/\/+$/, ''))
+  return out
+}
 
 export function parseConfig(text: string): Config | null {
   let raw: any
@@ -44,9 +77,10 @@ export function parseConfig(text: string): Config | null {
   if (!MODES.has(mode)) return null
   if (raw.po !== undefined && (!isObj(raw.po) || (raw.po.systemDesignRepo !== undefined && !isStr(raw.po.systemDesignRepo)) ||
     (raw.po.jira !== undefined && !isObj(raw.po.jira)) || (raw.po.branches !== undefined && !isObj(raw.po.branches)))) return null
-  const configured = raw.configured ?? (projects.length > 0 && !raw.po ? ['dev'] : [])
+  if (raw.qa !== undefined && !validQa(raw.qa)) return null
+  const configured = raw.configured ?? (projects.length > 0 && !raw.po && !raw.qa ? ['dev'] : [])
   if (!Array.isArray(configured) || !configured.every(m => MODES.has(m))) return null
-  return { version: 1, projects, links, mode, configured, ...(raw.po ? { po: raw.po } : {}) }
+  return { version: 1, projects, links, mode, configured, ...(raw.po ? { po: raw.po } : {}), ...(raw.qa ? { qa: raw.qa } : {}) }
 }
 
 const inside = (dir: string, path: string) => dir === path || dir.startsWith(path + '/')

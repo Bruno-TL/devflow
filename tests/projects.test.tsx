@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { contextBlock, linkedOf, paneLabel, parseConfig, resolveProjects, type Resolution } from '../hooks/projects'
+import { contextBlock, linkedOf, paneLabel, parseConfig, qaTargets, resolveProjects, type Resolution } from '../hooks/projects'
 import { CFG } from './fixture'
 
 const c = parseConfig(JSON.stringify(CFG))!
@@ -64,4 +64,24 @@ test('parseConfig modo e po', async () => {
   expect(parseConfig(JSON.stringify({ ...base, po: {} }))!.configured).toEqual([])
   for (const bad of [{ ...base, mode: 'pm' }, { ...base, configured: ['xx'] }, { ...base, configured: 'dev' }, { ...base, po: 'x' }, { ...base, po: { systemDesignRepo: 1 } }])
     expect(parseConfig(JSON.stringify(bad))).toBeNull()
+})
+
+test('parseConfig qa', async () => {
+  const base = { version: 1, projects: [{ name: 'x', path: '/x' }] }
+  const qa = { ...base, mode: 'qa', configured: ['qa'], qa: {
+    envs: { x: { staging: 'https://staging.loja.com', homolog: 'http://homolog.loja.com:8080', production: 'https://LOJA.com/' } },
+    cypress: { x: '/h/x/cypress/' }, postman: { x: '/h/pm' } } }
+  expect(parseConfig(JSON.stringify(qa))!.qa?.cypress?.x).toBe('/h/x/cypress/')
+  expect(parseConfig(JSON.stringify({ ...base, qa: {} }))!.configured).toEqual([])
+  for (const bad of [{ ...base, qa: 'x' }, { ...base, qa: { envs: { x: { production: 'loja.com' } } } },
+    { ...base, qa: { cypress: { x: 'rel/path' } } }, { ...base, qa: { envs: { x: { prod: 'https://a' } } } }])
+    expect(parseConfig(JSON.stringify(bad))).toBeNull()
+})
+
+test('qaTargets', async () => {
+  const cfg = parseConfig(JSON.stringify({ version: 1, projects: [], qa: {
+    envs: { x: { staging: 'https://staging.loja.com', homolog: 'http://homolog.loja.com:8080', production: 'https://LOJA.com/' } },
+    cypress: { x: '/h/x/cypress/' }, postman: { x: '/h/pm' } } }))
+  expect(qaTargets(cfg)).toEqual({ prodHosts: ['loja.com'], safeHosts: ['staging.loja.com', 'homolog.loja.com'], testRoots: ['/h/x/cypress', '/h/pm'] })
+  expect(qaTargets(null)).toEqual({ prodHosts: [], safeHosts: [], testRoots: [] })
 })

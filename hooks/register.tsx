@@ -4,6 +4,7 @@ import type { EngineInterface, Register, RenderChildren, Timer, SessionContextUs
 import type { Flow, Limit, Meter, Modes, Role } from '../types'
 import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
 import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, resolveProjects, type Config, type Mode } from './projects'
+import { downgrade, isSigned, poBash, poMcp, poWrite } from './po-guards'
 import { MODE_LABEL, modeRows, rowText } from './modes'
 
 const PANE = 'devflow'
@@ -71,6 +72,16 @@ const projects = atom({ plugin: 'devflow', key: 'projects' } as const, null as s
 // ---------- projetos da máquina (~/system-design/devflow.json) ----------
 
 let configWarned = false
+
+// Lê um arquivo; se o engine recusar, cai para cat. null = ausente/ilegível.
+async function readText($: EngineInterface, path: string): Promise<string | null> {
+  try {
+    return String(await $.fs.read(path))
+  } catch {
+    const r = await $.process.run(['cat', path]).catch(() => null)
+    return r && r.exitCode === 0 ? r.stdout : null
+  }
+}
 
 async function loadConfig($: EngineInterface, home: string): Promise<{ cfg: Config | null; invalid: boolean }> {
   const path = `${home}/system-design/devflow.json`
@@ -413,10 +424,16 @@ export const register: Register = on => {
   // Travas: SSH/chaves, deletes e caminho de specs/planos. Valem em qualquer loop, inclusive subagentes.
   on('tool.check', async ($, e, next) => {
     const input = (e.input ?? {}) as Record<string, unknown>
+    const po = (await read($, role)).current === 'po'
+    const home = po ? ((await $.env.get('HOME')) ?? '') : ''
     if (e.tool === 'Bash' || e.tool === 'PowerShell') {
       const cmd = String(input.command ?? '')
       const ssh = sshReason(cmd)
       if (ssh) return { decision: 'deny', reason: ssh }
+      if (po) {
+        const v = poBash(cmd, (await $.session.cwd()) ?? '', home, (await read($, role)).paths)
+        if (v) return v
+      }
       if (isDelete(cmd)) return { decision: 'ask', reason: `devflow: comando apaga algo. Confirme: ${cmd.slice(0, 200)}` }
       if (tokenIn(cmd)) return { decision: 'deny', reason: literalReason('comando') }
       const secret = readsSecret(cmd)
@@ -425,6 +442,21 @@ export const register: Register = on => {
     const path = String(input.file_path ?? input.notebook_path ?? input.path ?? '')
     if (path && KEY_PATH.test(path)) return { decision: 'deny', reason: sshReason('~/.ssh') ?? 'bloqueado' }
     const writes = e.tool === 'Write' || e.tool === 'Edit' || e.tool === 'NotebookEdit'
+    if (po && path && writes) {
+      const v = poWrite(path, home)
+      if (v) return v
+      if (path.startsWith(`${home}/docs/po/`)) {
+        const text = await readText($, path.replace(/\.docx$/, '.md'))
+        if (text !== null && isSigned(text)) return { decision: 'ask', reason: 'devflow (PO): documento assinado pelo cliente. Confirme a alteração.' }
+      }
+      if (path === `${home}/system-design/devflow.json` && downgrade(String(input.content ?? input.new_string ?? ''))) {
+        return { decision: 'ask', reason: 'devflow (PO): sair do modo PO desliga as travas do PO. Confirme.' }
+      }
+    }
+    if (po && e.tool.startsWith('mcp__')) {
+      const v = poMcp(e.tool)
+      if (v) return v
+    }
     if (writes || e.tool === 'Read' || e.tool === 'Grep') {
       const glob = e.tool === 'Grep' && typeof input.glob === 'string' ? input.glob : ''
       if (path && isSecretFile(path)) return { decision: 'ask', reason: readReason(path) }

@@ -150,7 +150,7 @@ test('atividade avança a fase só para frente, com fluxo ativo', async ($, on) 
   expect(await stage()).toContain('7')
 })
 
-type Env = { cwd: string; exists?: boolean; text?: string | Error; git?: string; guides?: string[] }
+type Env = { cwd: string; exists?: boolean; text?: string | Error; git?: string; guides?: string[]; files?: Record<string, string> }
 
 function machine(on: any, env: Env) {
   const calls = { toast: 0, argv: [] as string[][] }
@@ -167,7 +167,8 @@ function machine(on: any, env: Env) {
   on('fs.exists', (_: unknown, e: { path: string }) => ({
     value: e.path === '/h/system-design/devflow.json' ? (env.exists ?? true) : (env.guides ?? []).some(g => e.path.includes(`/${g}/docs/README.md`)),
   }))
-  on('fs.read', () => {
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    if (env.files && e.path in env.files) return { value: env.files[e.path] }
     if (env.text instanceof Error) throw env.text
     return { value: env.text ?? JSON.stringify(CFG) }
   })
@@ -324,4 +325,28 @@ test('frase do fluxo de documentação', async ($, on) => {
   })
   await $.prompt.submit({ text: 'use o fluxo de documentação para X' })
   expect(seen?.some(c => c.includes('devflow:po'))).toBe(true)
+})
+
+test('travas PO ligadas', async ($, on) => {
+  machine(on, { cwd: '/h/loja/front', text: PO_CFG, files: { '/h/docs/po/loja/assinado.md': 'Status: assinado\n' } })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  const d = async (tool: string, input: object) => (await check($, tool, input)).decision
+  expect(await d('Write', { file_path: '/h/loja/front/src/a.js', content: 'x' })).toBe('deny')
+  expect(await d('Write', { file_path: '/h/docs/po/loja/2026-12-04-x.md', content: 'x' })).toBe('allow')
+  expect(await d('Bash', { command: 'git push' })).toBe('deny')
+  expect(await d('Bash', { command: 'rm /h/docs/po/loja/a.md' })).toBe('ask')
+  expect(await d('mcp__atlassian__editJiraIssue', {})).toBe('ask')
+  expect(await d('mcp__atlassian__createJiraIssue', {})).toBe('allow')
+  expect(await d('Edit', { file_path: '/h/docs/po/loja/assinado.md', old_string: 'a', new_string: 'b' })).toBe('ask')
+  expect(await d('Write', { file_path: '/h/docs/po/loja/assinado.docx', content: 'x' })).toBe('ask')
+  expect(await d('Write', { file_path: '/h/system-design/devflow.json', content: '{"version":1,"mode":"dev"}' })).toBe('ask')
+})
+
+test('modo dev não aplica travas PO', async ($, on) => {
+  machine(on, { cwd: '/h/loja/front' })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })
+  expect((await check($, 'Write', { file_path: '/h/loja/front/src/a.js', content: 'x' })).decision).toBe('allow')
+  expect((await check($, 'Bash', { command: 'git commit -m x' })).decision).toBe('allow')
 })

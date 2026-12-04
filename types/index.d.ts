@@ -8,7 +8,7 @@ export type Flow = {
 
 export type Modes = { caveman: boolean; ponytail: boolean }
 
-export type Role = { current: 'dev' | 'po' | 'qa'; configured: ('dev' | 'po' | 'qa')[]; paths: string[] }
+export type Role = { current: 'dev' | 'po' | 'qa'; configured: ('dev' | 'po' | 'qa')[]; paths: string[]; qa: { prodHosts: string[]; safeHosts: string[]; testRoots: string[] } }
 
 export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
 
@@ -28,6 +28,7 @@ declare module 'claude-code' {
       meter: Shaped<Meter | null>
       projects: Shaped<string | null>
       role: Shaped<Role>
+      prodTab: Shaped<boolean>
     }
   }
 }

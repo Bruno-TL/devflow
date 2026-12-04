@@ -3,8 +3,9 @@ import type { EngineInterface, Register, RenderChildren, Timer, SessionContextUs
 
 import type { Flow, Limit, Meter, Modes, Role } from '../types'
 import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
-import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, resolveProjects, type Config, type Mode } from './projects'
+import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, qaTargets, resolveProjects, type Config, type Mode } from './projects'
 import { bashTargets, isSigned, normalize, poBash, poMcp, poWrite } from './po-guards'
+import { hitsProd, qaBash, qaMcp, qaTool, qaWrite } from './qa-guards'
 import { MODE_LABEL, modeRows, rowText } from './modes'
 
 const PANE = 'devflow'
@@ -65,8 +66,10 @@ const modes = atom(
   { shape: 'modes-1' },
 )
 const meter = atom({ plugin: 'devflow', key: 'meter' } as const, null, { shape: 'meter-1' })
-const EMPTY_ROLE: Role = { current: 'dev', configured: [], paths: [] }
-const role = atom({ plugin: 'devflow', key: 'role' } as const, EMPTY_ROLE, { shape: 'role-1' })
+const EMPTY_ROLE: Role = { current: 'dev', configured: [], paths: [], qa: qaTargets(null) }
+const role = atom({ plugin: 'devflow', key: 'role' } as const, EMPTY_ROLE, { shape: 'role-2' })
+// shortcut: um flag por sessão, não por aba; upgrade se o QA usar várias abas
+const prodTab = atom({ plugin: 'devflow', key: 'prodTab' } as const, false, { shape: 'prodTab-1' })
 const projects = atom({ plugin: 'devflow', key: 'projects' } as const, null as string | null, { shape: 'projects-1' })
 
 // ---------- projetos da máquina (~/system-design/devflow.json) ----------
@@ -84,7 +87,10 @@ async function readText($: EngineInterface, path: string): Promise<string | null
 }
 
 const SIGNED_REASON = 'devflow (PO): documento assinado pelo cliente. Confirme a alteração.'
-const LEAVE_REASON = 'devflow (PO): sair do modo PO desliga as travas do PO. Confirme.'
+const leaveReason = (m: 'po' | 'qa') => {
+  const M = m.toUpperCase()
+  return `devflow (${M}): sair do modo ${M} desliga as travas do ${M}. Confirme.`
+}
 
 // p já normalizado: documento em ~/docs/po cujo .md (o próprio ou o irmão do .docx) está assinado.
 async function signedDoc($: EngineInterface, p: string, home: string): Promise<boolean> {
@@ -114,7 +120,7 @@ async function loadRole($: EngineInterface): Promise<Role> {
   try {
     const home = (await $.env.get('HOME')) ?? ''
     const { cfg } = await loadConfig($, home)
-    if (cfg) next = { current: cfg.mode, configured: cfg.configured, paths: cfg.projects.map(p => p.path) }
+    if (cfg) next = { current: cfg.mode, configured: cfg.configured, paths: cfg.projects.map(p => p.path), qa: qaTargets(cfg) }
   } catch {
     // sem config legível: fica no padrão
   }
@@ -365,6 +371,8 @@ export const register: Register = on => {
       }
       const r = await next(e)
       return block ? { text: `${r.text}\n\n${block}` } : r
+    } else if (name === 'qa') {
+      await loadRole($)
     } else if (name === 'caveman') {
       await update($, modes, m => ({ ...m, caveman: true }))
     } else if (name === 'ponytail') {
@@ -428,25 +436,32 @@ export const register: Register = on => {
     if (hit) await advance($, mode, hit[0], hit[1])
     const written = String((e as { file_path?: unknown }).file_path ?? '')
     if (!failed && (e.tool === 'Write' || e.tool === 'Edit') && written.endsWith('/system-design/devflow.json')) await loadRole($)
+    if (!failed && mode === 'qa' && e.tool.startsWith('mcp__claude-in-chrome__')) {
+      const { prodHosts } = (await read($, role)).qa
+      const url = String((e as { url?: unknown }).url ?? '')
+      if (hitsProd(JSON.stringify(r), prodHosts)) await update($, prodTab, () => true)
+      else if (e.tool === 'mcp__claude-in-chrome__navigate' && !hitsProd(url, prodHosts)) await update($, prodTab, () => false)
+    }
     return r
   })
 
   // Travas: SSH/chaves, deletes e caminho de specs/planos. Valem em qualquer loop, inclusive subagentes.
   on('tool.check', async ($, e, next) => {
     const input = (e.input ?? {}) as Record<string, unknown>
-    const po = (await read($, role)).current === 'po'
-    const home = po ? ((await $.env.get('HOME')) ?? '') : ''
+    const rl = await read($, role)
+    const guarded = rl.current === 'dev' ? null : rl.current
+    const qa = guarded === 'qa'
+    const home = guarded ? ((await $.env.get('HOME')) ?? '') : ''
     if (e.tool === 'Bash' || e.tool === 'PowerShell') {
       const cmd = String(input.command ?? '')
       const ssh = sshReason(cmd)
       if (ssh) return { decision: 'deny', reason: ssh }
-      if (po) {
-        const v = poBash(cmd, (await $.session.cwd()) ?? '', home, (await read($, role)).paths)
+      if (guarded) {
+        const cwd = (await $.session.cwd()) ?? ''
+        const v = qa ? qaBash(cmd, cwd, home, rl.paths, rl.qa) : poBash(cmd, cwd, home, rl.paths)
         if (v) return v
-      }
-      if (po) {
-        for (const t of bashTargets(cmd, (await $.session.cwd()) ?? '', home)) {
-          if (t === `${home}/system-design/devflow.json`) return { decision: 'ask', reason: LEAVE_REASON }
+        for (const t of bashTargets(cmd, cwd, home)) {
+          if (t === `${home}/system-design/devflow.json`) return { decision: 'ask', reason: leaveReason(guarded) }
           if (await signedDoc($, t, home)) return { decision: 'ask', reason: SIGNED_REASON }
         }
       }
@@ -458,8 +473,8 @@ export const register: Register = on => {
     const path = String(input.file_path ?? input.notebook_path ?? input.path ?? '')
     if (path && KEY_PATH.test(path)) return { decision: 'deny', reason: sshReason('~/.ssh') ?? 'bloqueado' }
     const writes = e.tool === 'Write' || e.tool === 'Edit' || e.tool === 'NotebookEdit'
-    if (po && path && writes) {
-      const v = poWrite(path, home)
+    if (guarded && path && writes) {
+      const v = qa ? qaWrite(path, home, rl.qa) : poWrite(path, home)
       if (v) return v
       const p = normalize(path, home)
       if (await signedDoc($, p, home)) return { decision: 'ask', reason: SIGNED_REASON }
@@ -471,11 +486,17 @@ export const register: Register = on => {
           const n = String(input.new_string ?? '')
           after = cur === null || !o ? cur : input.replace_all ? cur.split(o).join(n) : cur.replace(o, () => n)
         }
-        if (after !== null && parseConfig(after)?.mode !== 'po') return { decision: 'ask', reason: LEAVE_REASON }
+        if (after !== null && parseConfig(after)?.mode !== guarded) return { decision: 'ask', reason: leaveReason(guarded) }
       }
     }
-    if (po && e.tool.startsWith('mcp__')) {
-      const v = poMcp(e.tool)
+    if (qa) {
+      const v = qaTool(e.tool, input, rl.qa)
+      if (v) return v
+      if (e.tool.startsWith('mcp__claude-in-chrome__') && e.tool !== 'mcp__claude-in-chrome__navigate' && (await read($, prodTab)))
+        return { decision: 'deny', reason: 'devflow (QA): aba em Production; navegue para staging/homolog antes.' }
+    }
+    if (guarded && e.tool.startsWith('mcp__')) {
+      const v = qa ? qaMcp(e.tool) : poMcp(e.tool)
       if (v) return v
     }
     if (writes || e.tool === 'Read' || e.tool === 'Grep') {

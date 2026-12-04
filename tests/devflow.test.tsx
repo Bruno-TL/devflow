@@ -379,3 +379,44 @@ test('travas PO: downgrade e assinado não passam por Edit, caminho torto nem Ba
   expect(await d('Bash', { command: 'pandoc /h/docs/po/loja/assinado.md -o /h/docs/po/loja/assinado.docx' })).toBe('ask')
   expect(await d('Bash', { command: 'pandoc /h/docs/po/loja/novo.md --output=/h/docs/po/loja/novo.docx' })).toBe('allow')
 })
+
+const QA_CFG = JSON.stringify({ ...CFG, mode: 'qa', configured: ['qa'], qa: {
+  envs: { 'loja-frontend': { staging: 'https://staging.loja.com', production: 'https://loja.com' } }, cypress: { 'loja-frontend': '/h/loja/front/cypress' } } })
+
+test('travas QA ligadas', async ($, on) => {
+  machine(on, { cwd: '/h/loja/front', text: QA_CFG, files: { '/h/system-design/devflow.json': QA_CFG } })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  const d = async (tool: string, input: object) => (await check($, tool, input)).decision
+  expect(await d('Bash', { command: 'mysql -e "select 1"' })).toBe('deny')
+  expect(await d('Bash', { command: 'curl https://loja.com' })).toBe('deny')
+  expect(await d('Write', { file_path: '/h/loja/front/src/a.js', content: 'x' })).toBe('deny')
+  expect(await d('Write', { file_path: '/h/docs/qa/loja/a.md', content: 'x' })).toBe('allow')
+  expect(await d('mcp__claude-in-chrome__navigate', { url: 'https://loja.com' })).toBe('deny')
+  expect(await d('mcp__computer-use__screenshot', {})).toBe('deny')
+  expect(await d('Write', { file_path: '/h/system-design/devflow.json', content: '{"version":1,"projects":[],"mode":"dev"}' })).toBe('ask')
+  expect(await d('Write', { file_path: '/h/system-design/devflow.json', content: QA_CFG })).toBe('allow')
+  expect(await d('Bash', { command: "sed -i s/qa/dev/ ~/system-design/devflow.json" })).toBe('ask')
+})
+
+test('QA sem setup: alvos desconhecidos pedem confirmação', async ($, on) => {
+  machine(on, { cwd: '/h/loja/front', text: JSON.stringify({ ...CFG, mode: 'qa' }) })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  expect((await check($, 'WebFetch', { url: 'https://x.com' })).decision).toBe('ask')
+  expect((await check($, 'Bash', { command: 'npx cypress run' })).decision).toBe('ask')
+  expect((await check($, 'Write', { file_path: '/h/loja/front/a.js', content: 'x' })).decision).toBe('deny')
+})
+
+test('aba do Chrome em Production trava ações até navegar para staging', async ($, on) => {
+  machine(on, { cwd: '/h', text: QA_CFG })
+  on('tool.check', () => ({ decision: 'allow' }))
+  let page = 'Tab url: https://loja.com/orcamento'
+  on('tool.call', () => ({ result: {}, text: page }))
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__computer', action: 'left_click' } as any)
+  expect((await check($, 'mcp__claude-in-chrome__computer', { action: 'left_click' })).decision).toBe('deny')
+  page = 'ok'
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__navigate', url: 'https://staging.loja.com' } as any)
+  expect((await check($, 'mcp__claude-in-chrome__computer', { action: 'left_click' })).decision).toBe('allow')
+})

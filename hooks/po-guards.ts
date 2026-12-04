@@ -20,9 +20,11 @@ function resolve(w: string, cwd: string, home: string): string {
   return clean(x.startsWith('/') ? x : `${cwd}/${x}`)
 }
 
-export function poWrite(path: string, home: string): Verdict {
+// free: raízes extras liberadas (QA: docs/qa e pastas de teste); raiz vazia nunca libera.
+export function poWrite(path: string, home: string, free: string[] = []): Verdict {
   const p = resolve(path, home, home)
   const ok =
+    free.some(r => r && inside(p, clean(r))) ||
     inside(p, `${home}/docs/po`) ||
     p === `${home}/system-design/devflow.json` ||
     p === `${home}/system-design/.git/info/exclude` ||
@@ -98,8 +100,10 @@ const GIT_MUT = new Set(['apply', 'am', 'commit', 'cherry-pick', 'rebase', 'reve
 const DEP_VERB = /^(install|i|ci|update|upgrade|add|require|remove|uninstall)$/
 const opt = (a: string) => a.startsWith('-')
 
-function checkSeg(words: string[], out: string[], cwd: string, home: string, roots: string[]): Verdict {
+function checkSeg(words: string[], out: string[], cwd: string, home: string, roots: string[], free: string[]): Verdict {
+  const isFree = (p: string) => free.some(r => inside(p, r))
   const guarded = (p: string) => {
+    if (isFree(p)) return false
     if (p === `${home}/system-design/devflow.json` || p === `${home}/system-design/.git/info/exclude`) return false
     return roots.some(r => inside(p, r)) || inside(p, `${home}/system-design`)
   }
@@ -113,7 +117,7 @@ function checkSeg(words: string[], out: string[], cwd: string, home: string, roo
 
   if (/^(ba|z|da)?sh$/.test(c)) {
     const i = a.indexOf('-c')
-    return i >= 0 && a[i + 1] ? poBash(a[i + 1], cwd, home, roots) : null
+    return i >= 0 && a[i + 1] ? poBash(a[i + 1], cwd, home, roots, free) : null
   }
   if (c === 'git') {
     const g = [...a]
@@ -140,7 +144,10 @@ function checkSeg(words: string[], out: string[], cwd: string, home: string, roo
     }
     return /^(view|list|status|diff|checks)$/.test(a[1] ?? '') ? null : deny(`gh ${a[0]} ${a[1] ?? ''} (GitHub)`)
   }
-  if (/^(npm|pnpm|yarn|composer|pip3?)$/.test(c) && DEP_VERB.test(a.find(x => !opt(x)) ?? '')) return deny(`${c} ${a.find(x => !opt(x))}`)
+  if (/^(npm|pnpm|yarn|composer|pip3?)$/.test(c) && DEP_VERB.test(a.find(x => !opt(x)) ?? '')) {
+    const what = `${c} ${a.find(x => !opt(x))}`
+    return isFree(cwd) ? ask(what) : deny(what)
+  }
 
   const args = a.filter(x => !opt(x))
   if (c === 'tee') return args.find(hit) ? deny('tee em arquivo do projeto') : null
@@ -160,12 +167,14 @@ function checkSeg(words: string[], out: string[], cwd: string, home: string, roo
   return null
 }
 
-export function poBash(cmd: string, cwd: string, home: string, paths: string[]): Verdict {
+// free: raízes fora da proteção (QA: pastas de teste); install dentro delas vira ask. Raiz vazia nunca libera.
+export function poBash(cmd: string, cwd: string, home: string, paths: string[], free: string[] = []): Verdict {
   const roots = paths.map(clean)
+  const fr = free.filter(Boolean).map(clean)
   let dir = cwd
   for (const { words, out } of parse(cmd)) {
     if (words[0] === 'cd') dir = resolve(words[1] ?? home, dir, home)
-    const v = checkSeg(words, out, dir, home, roots)
+    const v = checkSeg(words, out, dir, home, roots, fr)
     if (v) return v
   }
   return null

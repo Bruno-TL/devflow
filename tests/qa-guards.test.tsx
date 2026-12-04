@@ -1,0 +1,64 @@
+import { expect, test } from 'claude-code/testing'
+import { hitsProd, qaBash, qaMcp, qaTool, qaWrite } from '../hooks/qa-guards'
+
+const T = { prodHosts: ['loja.com'], safeHosts: ['staging.loja.com', 'homolog.loja.com'], testRoots: ['/h/loja/front/cypress'] }
+const NONE = { prodHosts: [], safeHosts: [], testRoots: [] }
+const D = (c: string, t = T, cwd = '/h') => qaBash(c, cwd, '/h', ['/h/loja/front'], t)?.decision
+
+test('hitsProd', () => {
+  for (const s of ['curl https://loja.com/x', 'HTTPS://LOJA.COM:443/x', 'open "loja.com"', 'x loja.com'])
+    expect(hitsProd(s, T.prodHosts)).toBe(true)
+  for (const s of ['https://staging.loja.com/x', 'https://loja.com.br', 'minhaloja.com', 'api-loja.com'])
+    expect(hitsProd(s, T.prodHosts)).toBe(false)
+  expect(hitsProd('curl https://x.com', [''])).toBe(false)
+})
+
+test('qaBash Production e banco', () => {
+  for (const c of ['curl https://loja.com/api', 'npx cypress run --config baseUrl=https://loja.com']) expect(D(c)).toBe('deny')
+  for (const c of ['mysql -h staging -e "select 1"', 'docker compose exec db mysql -uroot', "bash -c 'psql -c \"select 1\"'",
+    'mongosh x', 'redis-cli get k', 'sqlite3 a.db', 'mysqldump x', 'php artisan tinker', 'php artisan db:seed',
+    'php artisan migrate', 'bin/magento setup:upgrade', 'bin/magento db:status'])
+    expect(D(c)).toBe('deny')
+  expect(qaBash('mysql x', '/h', '/h', [], T)?.reason.startsWith('devflow (QA): ')).toBe(true)
+})
+
+test('qaBash Cypress/newman', () => {
+  expect(D('npx cypress run --config baseUrl=https://staging.loja.com', T, '/h/loja/front/cypress')).toBeUndefined()
+  expect(D('CYPRESS_BASE_URL=https://homolog.loja.com npx cypress run', T, '/h/loja/front/cypress')).toBeUndefined()
+  expect(D('npx newman run c.json -e envs/staging.json')).toBeUndefined()
+  expect(D('npx cypress run', T, '/h/loja/front/cypress')).toBe('ask')
+  expect(D('npx newman run c.json')).toBe('ask')
+  expect(D('npx cypress run --config baseUrl=https://staging.loja.com', NONE)).toBe('ask')
+})
+
+test('qaBash código e dependências', () => {
+  expect(D('echo x > /h/loja/front/a.js')).toBe('deny')
+  expect(D('echo x > /h/loja/front/cypress/e2e/a.cy.js')).toBeUndefined()
+  expect(D('npm install', T, '/h/loja/front/cypress')).toBe('ask')
+  expect(D('npm install', T, '/h/loja/front')).toBe('deny')
+  expect(D('git commit -m x', T, '/h/loja/front/cypress')).toBe('deny')
+  expect(D('git push')).toBe('deny')
+  expect(D('echo x > /h/loja/front/a.js', { ...T, testRoots: [''] })).toBe('deny')
+})
+
+test('qaWrite', () => {
+  for (const ok of ['/h/docs/qa/loja/2026-12-04-NFL-1-ciclo1.md', '/h/loja/front/cypress/e2e/a.cy.js', '/h/system-design/devflow.json', '/tmp/x'])
+    expect(qaWrite(ok, '/h', T)).toBeNull()
+  for (const no of ['/h/loja/front/src/a.js', '/h/system-design/loja/docs/README.md', '/h/loja/front/cypress/../src/a.js'])
+    expect(qaWrite(no, '/h', T)?.decision).toBe('deny')
+  expect(qaWrite('/h/loja/front/a.js', '/h', { ...T, testRoots: [''] })?.decision).toBe('deny')
+})
+
+test('qaTool e qaMcp', () => {
+  expect(qaTool('WebFetch', { url: 'https://loja.com/x' }, T)?.decision).toBe('deny')
+  expect(qaTool('mcp__claude-in-chrome__navigate', { url: 'https://LOJA.com' }, T)?.decision).toBe('deny')
+  expect(qaTool('mcp__claude-in-chrome__navigate', { url: 'https://staging.loja.com' }, T)).toBeNull()
+  expect(qaTool('WebFetch', { url: 'https://staging.loja.com' }, NONE)?.decision).toBe('ask')
+  expect(qaTool('Read', { file_path: '/h/docs/qa/a.md' }, T)).toBeNull()
+  for (const t of ['mcp__computer-use__left_click', 'mcp__MCP_DOCKER__mysql_query', 'mcp__postgres__query', 'mcp__x__execute_sql', 'mcp__redis__get'])
+    expect(qaMcp(t)?.decision).toBe('deny')
+  expect(qaMcp('mcp__atlassian__editJiraIssue')?.decision).toBe('ask')
+  expect(qaMcp('mcp__atlassian__createJiraIssue')).toBeNull()
+  expect(qaMcp('mcp__atlassian__searchJiraIssuesUsingJql')).toBeNull()
+  expect(qaMcp('mcp__github__create_pull_request')?.decision).toBe('deny')
+})

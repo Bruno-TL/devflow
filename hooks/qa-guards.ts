@@ -42,9 +42,11 @@ export function qaWrite(path: string, home: string, t: QaTargets): Verdict {
   return relabel(poWrite(path, home, [`${home}/docs/qa`, ...t.testRoots]))
 }
 
+// Web (WebFetch/Chrome) e qualquer MCP com URL de Production no input; Atlassian/Jira/Confluence só levam texto (roteiro de Production no documento).
 export function qaTool(tool: string, input: unknown, t: QaTargets): Verdict {
-  if (tool !== 'WebFetch' && !tool.startsWith('mcp__claude-in-chrome__')) return null
-  if (!hasHosts(t.prodHosts)) return ask('Production não configurado no devflow; confira se o alvo não é Production')
+  const web = tool === 'WebFetch' || tool.startsWith('mcp__claude-in-chrome__')
+  if (!web && (!tool.startsWith('mcp__') || /atlassian|jira|confluence/i.test(tool))) return null
+  if (web && !hasHosts(t.prodHosts)) return ask('Production não configurado no devflow; confira se o alvo não é Production')
   return hitsProd(JSON.stringify(input ?? ''), t.prodHosts) ? deny('acessar host de Production') : null
 }
 

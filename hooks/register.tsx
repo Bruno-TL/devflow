@@ -70,6 +70,12 @@ const EMPTY_ROLE: Role = { current: 'dev', configured: [], paths: [], qa: qaTarg
 const role = atom({ plugin: 'devflow', key: 'role' } as const, EMPTY_ROLE, { shape: 'role-2' })
 // shortcut: um flag por sessão, não por aba; upgrade se o QA usar várias abas
 const prodTab = atom({ plugin: 'devflow', key: 'prodTab' } as const, false, { shape: 'prodTab-1' })
+const CHROME = 'mcp__claude-in-chrome__'
+// Só estas mostram a URL da aba; texto de página (links, canonical) não marca Production.
+const TAB_URL = new Set(['navigate', 'tabs_context_mcp', 'tabs_create_mcp'].map(t => CHROME + t))
+// Liberadas com a aba em Production: sair dela (navigate/create ainda passam pelo qaTool).
+const TAB_ESCAPE = new Set([...TAB_URL, CHROME + 'tabs_close_mcp'])
+const QA_TARGETS_REASON = 'devflow (QA): mudar os alvos do QA (envs/cypress/postman) no devflow.json afrouxa as travas do QA. Confirme.'
 const projects = atom({ plugin: 'devflow', key: 'projects' } as const, null as string | null, { shape: 'projects-1' })
 
 // ---------- projetos da máquina (~/system-design/devflow.json) ----------
@@ -436,11 +442,9 @@ export const register: Register = on => {
     if (hit) await advance($, mode, hit[0], hit[1])
     const written = String((e as { file_path?: unknown }).file_path ?? '')
     if (!failed && (e.tool === 'Write' || e.tool === 'Edit') && written.endsWith('/system-design/devflow.json')) await loadRole($)
-    if (!failed && mode === 'qa' && e.tool.startsWith('mcp__claude-in-chrome__')) {
+    if (!failed && mode === 'qa' && TAB_URL.has(e.tool)) {
       const { prodHosts } = (await read($, role)).qa
-      const url = String((e as { url?: unknown }).url ?? '')
-      if (hitsProd(JSON.stringify(r), prodHosts)) await update($, prodTab, () => true)
-      else if (e.tool === 'mcp__claude-in-chrome__navigate' && !hitsProd(url, prodHosts)) await update($, prodTab, () => false)
+      await update($, prodTab, () => hitsProd(JSON.stringify(r), prodHosts))
     }
     return r
   })
@@ -486,13 +490,15 @@ export const register: Register = on => {
           const n = String(input.new_string ?? '')
           after = cur === null || !o ? cur : input.replace_all ? cur.split(o).join(n) : cur.replace(o, () => n)
         }
-        if (after !== null && parseConfig(after)?.mode !== guarded) return { decision: 'ask', reason: leaveReason(guarded) }
+        const nextCfg = after === null ? null : parseConfig(after)
+        if (after !== null && nextCfg?.mode !== guarded) return { decision: 'ask', reason: leaveReason(guarded) }
+        if (qa && nextCfg && JSON.stringify(qaTargets(nextCfg)) !== JSON.stringify(rl.qa)) return { decision: 'ask', reason: QA_TARGETS_REASON }
       }
     }
     if (qa) {
       const v = qaTool(e.tool, input, rl.qa)
       if (v) return v
-      if (e.tool.startsWith('mcp__claude-in-chrome__') && e.tool !== 'mcp__claude-in-chrome__navigate' && (await read($, prodTab)))
+      if (e.tool.startsWith(CHROME) && !TAB_ESCAPE.has(e.tool) && (await read($, prodTab)))
         return { decision: 'deny', reason: 'devflow (QA): aba em Production; navegue para staging/homolog antes.' }
     }
     if (guarded && e.tool.startsWith('mcp__')) {

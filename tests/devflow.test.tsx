@@ -414,9 +414,29 @@ test('aba do Chrome em Production trava ações até navegar para staging', asyn
   let page = 'Tab url: https://loja.com/orcamento'
   on('tool.call', () => ({ result: {}, text: page }))
   await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
-  await $.tool.call({ tool: 'mcp__claude-in-chrome__computer', action: 'left_click' } as any)
-  expect((await check($, 'mcp__claude-in-chrome__computer', { action: 'left_click' })).decision).toBe('deny')
+  const d = async (tool: string, input: object) => (await check($, tool, input)).decision
+  // página de staging que só cita o domínio de Production não trava
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__get_page_text' } as any)
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__read_page' } as any)
+  expect(await d('mcp__claude-in-chrome__computer', { action: 'left_click' })).toBe('allow')
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__tabs_context_mcp' } as any)
+  expect(await d('mcp__claude-in-chrome__computer', { action: 'left_click' })).toBe('deny')
+  expect(await d('mcp__claude-in-chrome__tabs_close_mcp', { tabId: 1 })).toBe('allow')
+  expect(await d('mcp__claude-in-chrome__tabs_create_mcp', { url: 'https://loja.com' })).toBe('deny')
   page = 'ok'
   await $.tool.call({ tool: 'mcp__claude-in-chrome__navigate', url: 'https://staging.loja.com' } as any)
-  expect((await check($, 'mcp__claude-in-chrome__computer', { action: 'left_click' })).decision).toBe('allow')
+  expect(await d('mcp__claude-in-chrome__computer', { action: 'left_click' })).toBe('allow')
+})
+
+test('QA: devflow.json com alvos do QA alterados pede confirmação', async ($, on) => {
+  const cfgPath = '/h/system-design/devflow.json'
+  machine(on, { cwd: '/h/loja/front', text: QA_CFG, files: { [cfgPath]: QA_CFG } })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  const d = async (tool: string, input: object) => (await check($, tool, input)).decision
+  const semProd = JSON.stringify({ ...JSON.parse(QA_CFG), qa: { envs: { 'loja-frontend': { staging: 'https://staging.loja.com' } } } })
+  expect(await d('Write', { file_path: cfgPath, content: QA_CFG })).toBe('allow')
+  expect(await d('Write', { file_path: cfgPath, content: semProd })).toBe('ask')
+  expect(await d('Edit', { file_path: cfgPath, old_string: '"production":"https://loja.com"', new_string: '"production":"https://www2.loja.com"' })).toBe('ask')
+  expect(await d('mcp__MCP_DOCKER__fetch', { url: 'https://loja.com' })).toBe('deny')
 })

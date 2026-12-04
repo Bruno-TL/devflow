@@ -19,8 +19,9 @@ Use sempre o caminho absoluto. Descubra a home com `echo $HOME`.
 ## 1. Estado atual
 
 Leia `~/system-design/devflow.json` com Read.
+- **Modo PO:** se `mode` for `po`, ou se o usuário pedir setup de PO, siga a seção **"Modo PO"** (mais abaixo) e **pule os passos 3 a 6 do Dev**. Nos outros casos, siga o caminho Dev abaixo.
 - **Se existe:** mostre um resumo com os projetos (nome, caminho, stack), os links e quais projetos já têm `docs/README.md`. Pergunte o que mudar: adicionar projeto, remover, editar links, atualizar guias ou revisar plugins. Faça só os passos que valem para a resposta.
-- **Se não existe:** faça o setup do zero, passos 2 a 7.
+- **Se não existe:** faça o setup do zero, passos 2 a 7 (modo Dev).
 
 ## 2. Plugins
 
@@ -93,23 +94,91 @@ Monte `~/system-design/devflow.json` neste formato. Mostre o arquivo e grave dep
 ```json
 {
   "version": 1,
+  "mode": "dev",
+  "configured": ["dev"],
   "projects": [
     { "name": "loja-frontend", "path": "/home/u/projetos/loja-frontend", "stack": "vue3", "claudeMd": true },
     { "name": "loja-backend", "path": "/home/u/projetos/loja-backend", "stack": "laravel12", "claudeMd": true }
   ],
   "links": [
     { "from": "loja-frontend", "to": "loja-backend", "via": "url", "detail": "VITE_API_URL=http://localhost:8000/api; front chama o back por REST com Sanctum" }
-  ]
+  ],
+  "po": {
+    "systemDesignRepo": "git@github.com:empresa/system-design.git",
+    "jira": { "loja-backend": { "site": "empresa.atlassian.net", "project": "NFL" } },
+    "branches": { "loja-backend": { "production": "main", "staging": "staging", "homolog": "homolog" } }
+  }
 }
 ```
 
 Regras do arquivo:
 - `version` é `1`.
+- `mode` é `dev`, `po` ou `qa`. Ausente = `dev`. Preserve o valor que já existe, a menos que o usuário peça para trocar (a troca é com `/devflow:mode`).
+- `configured` lista os modos cujo setup terminou nesta máquina. **No fim de qualquer caminho (Dev ou PO), acrescente o modo sem duplicar** e preserve os que já estavam. Config antiga sem `configured` e sem `po`, com projetos, conta como `["dev"]`.
+- `po` só existe depois do setup do PO (campos `systemDesignRepo`, `jira` e `branches`, todos opcionais). Preserve o que já houver ao gravar pelo caminho Dev, e preserve `projects`, `links` e `mode` ao gravar pelo caminho PO.
 - Cada `name` é kebab-case e único.
 - `path` é absoluto, sem `/` no fim.
 - `via` é `docker`, `url`, `ngrok` ou `outro`.
 - Um JSON inválido é ignorado pelo mod, e o fluxo segue sem guias.
 
+(No exemplo acima o bloco `po` aparece só como ilustração; num setup Dev ele não é criado.)
+
 Ao terminar, diga que a config vale a partir do próximo `/devflow:devflow`, porque o mod relê o arquivo sempre que o fluxo começa.
 
 O devflow funciona sem setup e em pastas que não estão registradas. Nesses casos ele só não tem os guias.
+
+## Modo PO
+
+Substitui os passos 3 a 6 do Dev. Continua **uma pergunta por vez**, e só grava com confirmação. O PO não precisa de caveman, ponytail nem Superpowers.
+
+### P1. Plugins
+
+Rode `claude plugin list` e mostre só o que falta, com os comandos:
+
+| O quê | Comandos |
+|---|---|
+| `pm-execution` | `claude plugin marketplace add phuryn/pm-skills` e `claude plugin install pm-execution@pm-skills` |
+| `pm-product-discovery` | mesmo marketplace: `claude plugin install pm-product-discovery@pm-skills` |
+
+- São só arquivos `SKILL.md`, sem scripts, hooks nem MCP.
+- Rode cada comando **só com aprovação** e avise que plugin instalado só vale em sessão nova.
+- **Opcionais:** `product-management` e `engineering` (Anthropic). Os dois trazem conectores MCP de terceiros (Slack, Linear, Notion e outros). Só ofereça se você conseguir confirmar como desligar os MCPs do plugin (veja `claude plugin --help` e a documentação). Se não houver jeito confiável, **não ofereça**. Se oferecer, avise sobre os conectores de terceiros e peça aprovação.
+
+### P2. System-design
+
+Peça o link do repositório de system-design (GitHub).
+- `~/system-design` não existe: `git clone <link> ~/system-design`.
+- Existe com o mesmo remoto (`git -C ~/system-design remote get-url origin`): `git -C ~/system-design pull --ff-only`.
+- Existe com **outro** remoto, ou não é um clone: **pare e pergunte**. Nunca sobrescreva.
+- Sem acesso: explique que o PO precisa pedir permissão de leitura do repositório no GitHub.
+- O `devflow.json` não deve ser versionado. Se `devflow.json` não estiver no `.gitignore` do clone, acrescente a linha `devflow.json` em `~/system-design/.git/info/exclude`.
+
+### P3. Projetos
+
+Liste as pastas de `~/system-design/` que têm `docs/README.md` e pergunte de quais o PO é responsável.
+
+### P4. Código
+
+Para cada projeto escolhido, peça o link do repositório de código e a pasta (padrão `~/projetos/<projeto>`). O PO pode pular projetos: sem código clonado, o projeto não entra em `projects` e segue só com os guias.
+1. `git clone --depth 1 --no-single-branch <link> <pasta>` (só leitura, sem instalar nada).
+2. `git -C <pasta> ls-remote --heads origin`: liste as branches, proponha qual é Production, Staging e Homolog e o PO confirma. Ambiente sem branch fica de fora.
+3. Guarde o projeto em `projects` (`name`, `path` absoluto, `stack`) e o mapa em `po.branches[projeto]` (`production`, `staging`, `homolog`).
+
+### P5. Jira
+
+1. Confira se o conector da Atlassian está ativo (`claude mcp list`). Se não estiver, mostre:
+   ```bash
+   claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp
+   ```
+   e peça ao PO para abrir `/mcp` e fazer o login (OAuth). O site da empresa pode precisar de liberação do admin da Atlassian.
+2. Conectado, liste os projetos Jira visíveis e pergunte o destino padrão de cada projeto: `po.jira[projeto] = { site, project }`. O PO pode pular. É só sugestão: ele troca a cada envio.
+
+### P6. Exportação
+
+Rode `pandoc --version`. Se faltar, mostre `sudo apt install pandoc` e rode **só com aprovação**.
+
+### P7. Gravar
+
+Monte o `devflow.json` no formato do passo 7 do Dev, com `mode: "po"`, `projects` (só os do PO, com código clonado), `links: []` se não houver, `po.systemDesignRepo`, `po.jira` e `po.branches`. Preserve `links` e qualquer campo que já existia. Acrescente `"po"` em `configured` sem duplicar. Mostre o arquivo e grave depois da confirmação.
+
+Ao terminar, diga que o painel já atualiza e que o fluxo começa com `/devflow:po <atividade>`.

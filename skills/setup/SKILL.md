@@ -228,6 +228,7 @@ Para cada projeto, peça a URL de **staging**, **homolog** e **production** e gr
 O QA hoje pode não ter repositório próprio de Cypress. Para **cada ferramenta e projeto**, pergunte se o QA **tem e quer usar** no fluxo. Só com "sim":
 1. Peça a pasta (`qa.cypress[projeto]` ou `qa.postman[projeto]`; caminho absoluto).
 2. Confira com `npx cypress --version` / `npx newman --version` dentro da pasta. Se faltar, ofereça instalar e rode **só com aprovação** (a trava só deixa instalar dentro das pastas já gravadas em `qa.cypress`/`qa.postman`). Se o modo já é `qa`, a pasta nova ainda não está lá e o `npm install` seria barrado: **primeiro grave a pasta no `devflow.json`** (merge do Q9, com confirmação do QA) **e só então instale**.
+3. Se a pasta do Cypress fica **dentro do clone do projeto** e as dependências estão no `package.json` da raiz, a trava barra `npm install`/`npm ci` na raiz: peça ao QA para rodar ele mesmo `! npm ci` na raiz do projeto. O Cypress roda a partir da pasta configurada, com `--project <raiz do projeto>` quando o `cypress.config.*` está na raiz.
 
 Sem "sim", **não grave a chave** e o fluxo segue sem a ferramenta.
 

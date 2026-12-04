@@ -120,10 +120,11 @@ Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, s
 **Travas do QA** (mensagens começam com `devflow (QA):`):
 - **Banco de dados:** clientes comuns de banco (`mysql`, `mariadb`, `psql`, `mongo*`, `redis-cli`, `sqlite3`, dumps/restores, `artisan tinker/db/migrate`, `bin/magento db:`/`setup:db*`, `magerun db:` e afins) e MCPs com nome ou ação de banco são barrados, até para leitura. A lista é fixa: não é uma sandbox.
 - **Production:** comando, WebFetch, navegação do Chrome ou entrada de MCP com host de Production (inclusive `www.`) é barrado. Tools do Jira/Atlassian passam, porque só carregam texto.
-- **Aba do Chrome em Production:** trava as outras ações do Chrome até navegar para staging/homolog.
+- **Aba do Chrome em Production:** trava as outras ações do Chrome até navegar para staging/homolog. Clique num link que leva a Production só é detectado no próximo `navigate`/`tabs_context_mcp` (a skill chama `tabs_context_mcp` depois de cada clique ou tecla que muda a página).
 - **Computer-use:** barrado.
 - **Sem hosts de Production configurados:** Cypress, newman, WebFetch e Chrome pedem confirmação.
-- **Cypress/newman** (também `npm run` de scripts `cy`, `e2e` ou `newman`) sem alvo explícito de staging/homolog pedem confirmação.
+- **Cypress/newman** (também `npm run` de scripts `cy`, `e2e` ou `newman` e `npm/yarn/pnpm/bun test`) sem alvo explícito de staging/homolog pedem confirmação.
+- **URL de Production em arquivo de teste** (pastas de Cypress/Postman) é barrada; no documento do QA (`~/docs/qa`) é livre, porque ele traz o roteiro de Production.
 - **Código dos projetos é só leitura**, exceto as pastas de Cypress/Postman configuradas. Instalar dependências só é liberado (com confirmação) dentro dessas pastas.
 - **Git:** `commit` e `push` são barrados.
 - **Jira:** editar, transicionar e comentar pedem confirmação na ferramenta. Criar atividade e anexar arquivo passam na ferramenta; o fluxo do QA só envia depois da sua confirmação.

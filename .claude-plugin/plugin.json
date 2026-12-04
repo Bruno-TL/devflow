@@ -1,6 +1,6 @@
 {
   "name": "devflow",
   "version": "0.4.0",
-  "description": "Modos PO/Dev/QA. Fluxo Superpowers + security com painel de diagrama, contexto e limites de uso (5h/semanal), em modo caveman + ponytail; setup por máquina e travas de segredos",
+  "description": "Modos PO/Dev/QA. Fluxo Superpowers + security com painel de diagrama, contexto e limites de uso (5h/semanal), caveman + ponytail no modo Dev; setup por máquina e travas de segredos",
   "types": "./types/index.d.ts"
 }

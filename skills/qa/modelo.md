@@ -8,7 +8,7 @@
 - QA: <nome>
 - Data: <AAAA-MM-DD>
 - Status: ciclo 1 em andamento
-- Estágio: <1 a 6>
+- Estágio: <2 a 6, atualizado ao entrar em cada estágio>
 - Production: —
 
 ## 2. O que foi testado
@@ -25,13 +25,13 @@
 
 ## 4. Massa de dados
 
-<Queries do Dev, rodadas pelo QA. O Claude não rodou nenhuma.>
+<Preenchida no estágio 2 com as queries do "Como testar" do Dev, como texto. Rodadas pelo QA; o Claude não rodou nenhuma.>
 
 ## 5. Resultados
 
 | Caso | Quem executou | Resultado | Evidência |
 |---|---|---|---|
-| C-01 | <Claude | QA> | <passou | falhou | bloqueado> | <print, log ou link> |
+| C-01 | <Claude / QA> | <passou / falhou / bloqueado> | <print, log ou link> |
 
 ## 6. Pendências conhecidas
 

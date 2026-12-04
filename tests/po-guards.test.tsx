@@ -1,0 +1,73 @@
+import { expect, test } from 'claude-code/testing'
+
+import { downgrade, isSigned, poBash, poMcp, poWrite } from '../hooks/po-guards'
+
+const P = ['/h/loja/front', '/h/loja/back']
+const D = (c: string, cwd = '/h/loja/front') => poBash(c, cwd, '/h', P)?.decision
+
+test('poWrite', () => {
+  for (const ok of ['/h/docs/po/loja/2026-12-04-x.md', '/h/system-design/devflow.json', '/h/system-design/.git/info/exclude', '/h/.claude/projects/-h/memory/a.md', '/tmp/claude-1000/x/s.md'])
+    expect(poWrite(ok, '/h')).toBeNull()
+  for (const no of ['/h/loja/front/src/a.js', '/h/system-design/loja/docs/README.md', '/h/outro/x.txt', '/h/docs/po/../../loja/a.md'])
+    expect(poWrite(no, '/h')?.decision).toBe('deny')
+  expect(poWrite('/h/outro/x.txt', '/h')?.reason.startsWith('devflow (PO): ')).toBe(true)
+})
+
+test('poBash altera código', () => {
+  for (const c of ['echo x > src/a.js', 'echo x >> /h/loja/back/b.php', 'cat a | tee /h/loja/back/c', "sed -i 's/a/b/' src/a.js",
+    "perl -pi -e 's/a/b/' x.php", 'cp /tmp/a.js src/a.js', 'mv a.js b.js', 'echo x > /h/system-design/loja/docs/README.md',
+    'patch -p1 < /tmp/x.diff', 'git commit -m x', 'git apply x.diff', 'git stash', 'git checkout -- src/a.js',
+    'git merge origin/main', 'git pull', 'npm install', 'npm i lodash', 'composer require x/y', 'pip install x'])
+    expect(D(c)).toBe('deny')
+  expect(D("cd /h/loja/back && sed -i 's/a/b/' x.php", '/h')).toBe('deny')
+  for (const c of ['grep -rn desconto src > /tmp/out.txt', 'ls 2>/dev/null', 'git fetch --depth 1 origin main', 'git switch main',
+    'git checkout main', 'git merge --ff-only origin/main', 'git pull --ff-only', 'git log --oneline -3',
+    'git clone --depth 1 --no-single-branch git@github.com:e/x.git /h/projetos/x', 'pandoc /h/docs/po/x/a.md -o /h/docs/po/x/a.docx',
+    'cp /h/docs/po/x/a.docx /tmp/'])
+    expect(D(c)).toBeUndefined()
+  expect(D("sed -i 's/a/b/' /tmp/x", '/h')).toBeUndefined()
+})
+
+test('poBash bordas do parser', () => {
+  expect(D('grep -rn x src 2>&1 | head')).toBeUndefined()
+  expect(D('echo "a > b" && ls >/dev/null')).toBeUndefined()
+  expect(D("sed -i 's/a/b/' /tmp/x")).toBeUndefined()
+  expect(D('echo x &> src/a.js')).toBe('deny')
+  expect(D('echo x >"src/a.js"')).toBe('deny')
+  expect(D("bash -c 'echo x > src/a.js'")).toBe('deny')
+  expect(D('(cd /h/loja/back && touch x)', '/h')).toBe('deny')
+  expect(D('git -C /h/loja/back commit -m x', '/h')).toBe('deny')
+  expect(D('echo x > ~/loja/front/a', '/tmp')).toBe('deny')
+})
+
+test('poBash limite de diretório e barra final', () => {
+  const T = ['/h/loja/front/', '/h/loja/back/']
+  expect(poBash('echo x > /h/loja/front2/a', '/h', '/h', T)).toBeNull()
+  expect(poBash('echo x > /h/loja/back/a', '/h', '/h', T)?.decision).toBe('deny')
+  expect(poBash('echo x > $HOME/loja/back/a', '/tmp', '/h', T)?.decision).toBe('deny')
+})
+
+test('poBash github', () => {
+  for (const c of ['git push origin main', 'git push', 'git remote set-url origin x', 'git remote add up x', 'gh pr create -t x', 'gh pr merge 1',
+    'gh issue comment 1 -b x', 'gh api -X POST repos/a/b/issues', 'gh api repos/a/b/issues -f title=x', 'gh repo fork', 'gh release create v1'])
+    expect(D(c, '/h')).toBe('deny')
+  for (const c of ['gh pr view 1', 'gh api repos/a/b', 'gh repo view', 'git remote -v']) expect(D(c, '/h')).toBeUndefined()
+})
+
+test('poMcp', () => {
+  expect(poMcp('mcp__github__create_pull_request')?.decision).toBe('deny')
+  expect(poMcp('mcp__github__push_files')?.decision).toBe('deny')
+  expect(poMcp('mcp__github__get_file_contents')).toBeNull()
+  for (const t of ['mcp__atlassian__editJiraIssue', 'mcp__atlassian__transitionJiraIssue', 'mcp__claude_ai_Atlassian__updateConfluencePage', 'mcp__atlassian__deleteIssue'])
+    expect(poMcp(t)?.decision).toBe('ask')
+  expect(poMcp('mcp__atlassian__createJiraIssue')).toBeNull()
+  expect(poMcp('mcp__atlassian__getVisibleJiraProjects')).toBeNull()
+})
+
+test('isSigned e downgrade', () => {
+  expect(isSigned('# Doc\n\nStatus: assinado\n')).toBe(true)
+  expect(isSigned('Status: rascunho')).toBe(false)
+  expect(downgrade('{"version":1,"mode": "dev"}')).toBe(true)
+  expect(downgrade('"mode":"qa"')).toBe(true)
+  expect(downgrade('"mode": "po"')).toBe(false)
+})

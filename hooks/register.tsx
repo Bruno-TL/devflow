@@ -54,7 +54,17 @@ const PO_STAGES: Stage[] = [
   { id: 'jira', label: 'Jira', skills: [] },
 ]
 
-const STAGES_BY_MODE: Record<Mode, Stage[]> = { dev: DEV_STAGES, po: PO_STAGES, qa: DEV_STAGES }
+const QA_STAGES: Stage[] = [
+  { id: 'contexto', label: 'Contexto', skills: [] },
+  { id: 'plano', label: 'Plano de teste', skills: [] },
+  { id: 'execucao', label: 'Execução', skills: [] },
+  { id: 'aprovacao', label: 'Aprovação', skills: [] },
+  { id: 'documento', label: 'Documento', skills: [] },
+  { id: 'entrega', label: 'Entrega', skills: [] },
+  { id: 'producao', label: 'Production', skills: [] },
+]
+
+const STAGES_BY_MODE: Record<Mode, Stage[]> = { dev: DEV_STAGES, po: PO_STAGES, qa: QA_STAGES }
 const stagesOf = (mode: Mode) => STAGES_BY_MODE[mode]
 
 const EMPTY_FLOW: Flow = { stage: null, prev: null, skill: null, visited: [], changedAt: 0 }
@@ -169,6 +179,7 @@ async function projectContext($: EngineInterface): Promise<string> {
 
 // "use o fluxo de desenvolvimento", "utilize o fluxo de desenvolvimento" (tolera "use o o", acentos e caixa).
 const START = /\b(use|usa|utilize|utiliza|usar|utilizar)\s+(o\s+)*fluxo\s+de\s+desenvolvimento\b/
+const START_QA = /\b(use|usa|utilize|utiliza|usar|utilizar)\s+(o\s+)*fluxo\s+de\s+(testes?|qa)\b/
 const START_PO = /\b(use|usa|utilize|utiliza|usar|utilizar)\s+(o\s+)*fluxo\s+de\s+documenta[cç][aã]o\b/
 
 // ---------- travas de segurança ----------
@@ -230,12 +241,21 @@ const FINISH_CMD = /\bgit\s+push\b|\bgh\s+pr\s+create\b/
 const REVIEW_AGENT = /review|revis/i
 
 const PANDOC_CMD = /\bpandoc\b/
+const QA_RUN = /\b(cypress\s+(run|open)|newman\s+run)\b/
+const QA_DELIVER = /^mcp__.*(uploadAttachment|addComment|add_comment|attachment)/i
 const JIRA_CREATE = /^mcp__.*(atlassian.*create.*issue|createJiraIssue|jira_create_issue)/i
 
 function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>): [string, string] | null {
   if (mode === 'po') {
     if (e.tool === 'Bash' && PANDOC_CMD.test(String(e.command ?? ''))) return ['aceite', 'pandoc']
     if (JIRA_CREATE.test(e.tool)) return ['jira', 'criar issue']
+    return null
+  }
+  if (mode === 'qa') {
+    const cmd = String(e.command ?? '')
+    if (e.tool === 'Bash' && QA_RUN.test(cmd)) return ['execucao', 'testes']
+    if (e.tool === 'Bash' && PANDOC_CMD.test(cmd)) return ['entrega', 'pandoc']
+    if (QA_DELIVER.test(e.tool)) return ['entrega', 'comentário']
     return null
   }
   if (e.tool === 'Bash') {
@@ -356,6 +376,11 @@ export const register: Register = on => {
           text: `devflow: modo PO ativo. Não siga o fluxo Dev: invoque a skill "devflow:po" com a ferramenta Skill, passando a mesma tarefa.`,
         }
       }
+      if (current === 'qa') {
+        return {
+          text: 'devflow: modo QA ativo. Não siga o fluxo Dev: invoque a skill "devflow:qa" com a ferramenta Skill, passando a mesma tarefa.',
+        }
+      }
       await update($, flow, () => EMPTY_FLOW)
       let block: string | null = null
       try {
@@ -379,6 +404,16 @@ export const register: Register = on => {
       return block ? { text: `${r.text}\n\n${block}` } : r
     } else if (name === 'qa') {
       await loadRole($)
+      await update($, flow, () => EMPTY_FLOW)
+      await goTo($, 'qa', /^Atividade:\s*produ[cç][aã]o\b/im.test(e.text) ? 'producao' : 'contexto', null)
+      let block: string | null = null
+      try {
+        block = await projectContext($)
+      } catch {
+        // config é extra: qualquer falha segue o fluxo sem bloco
+      }
+      const r = await next(e)
+      return block ? { text: `${r.text}\n\n${block}` } : r
     } else if (name === 'caveman') {
       await update($, modes, m => ({ ...m, caveman: true }))
     } else if (name === 'ponytail') {
@@ -403,16 +438,18 @@ export const register: Register = on => {
     if (/\bstop caveman\b/.test(t)) await update($, modes, m => ({ ...m, caveman: false }))
     if (/\bstop ponytail\b/.test(t)) await update($, modes, m => ({ ...m, ponytail: false }))
     const po = START_PO.test(t)
-    const asked = po || START.test(t)
+    const qa = START_QA.test(t)
+    const asked = po || qa || START.test(t)
     if (asked && !t.trimStart().startsWith('/')) {
-      const target = po || (await read($, role)).current === 'po' ? 'devflow:po' : 'devflow:devflow'
+      const cur = (await read($, role)).current
+      const target = po ? 'devflow:po' : qa ? 'devflow:qa' : cur === 'po' ? 'devflow:po' : cur === 'qa' ? 'devflow:qa' : 'devflow:devflow'
       await update($, flow, () => EMPTY_FLOW)
       void $.ui.open({ id: PANE, title: TITLE })
       return next({
         ...e,
         context: [
           ...(e.context ?? []),
-          `O usuário pediu o fluxo de ${target === 'devflow:po' ? 'documentação' : 'desenvolvimento'}. Antes de qualquer outra coisa, invoque a skill "${target}" com a ferramenta Skill, passando como args a tarefa descrita na mensagem (sem a frase de ativação). Se a mensagem não tiver tarefa, invoque sem args e pergunte qual é a tarefa.`,
+          `O usuário pediu o fluxo de ${target === 'devflow:po' ? 'documentação' : target === 'devflow:qa' ? 'testes' : 'desenvolvimento'}. Antes de qualquer outra coisa, invoque a skill "${target}" com a ferramenta Skill, passando como args a tarefa descrita na mensagem (sem a frase de ativação). Se a mensagem não tiver tarefa, invoque sem args e pergunte qual é a tarefa.`,
         ],
       })
     }
@@ -621,7 +658,7 @@ export const register: Register = on => {
         </Box>
         {pj ? <Text dimColor>{pj}</Text> : null}
         <Text> </Text>
-        {cur < 0 ? <Text dimColor>Nenhum estágio ainda. Rode {rl.current === 'po' ? '/devflow:po' : '/devflow:devflow'}.</Text> : null}
+        {cur < 0 ? <Text dimColor>Nenhum estágio ainda. Rode {rl.current === 'po' ? '/devflow:po' : rl.current === 'qa' ? '/devflow:qa' : '/devflow:devflow'}.</Text> : null}
         {rows}
         <Text> </Text>
         <Text bold>Uso</Text>

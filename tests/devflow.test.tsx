@@ -267,7 +267,7 @@ test('painel mostra modo e status', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /^Modo atual: PO$/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /PO\s+▶ Ativo/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /Dev\s+Configurado/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /QA\s+Inativo · em breve/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /QA\s+Inativo$/ })).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /^▶/ }))?.text).toContain('1') // ▶ 1 = Contexto
   await ui.unmount()
 })
@@ -439,4 +439,28 @@ test('QA: devflow.json com alvos do QA alterados pede confirmação', async ($, 
   expect(await d('Write', { file_path: cfgPath, content: semProd })).toBe('ask')
   expect(await d('Edit', { file_path: cfgPath, old_string: '"production":"https://loja.com"', new_string: '"production":"https://www2.loja.com"' })).toBe('ask')
   expect(await d('mcp__MCP_DOCKER__fetch', { url: 'https://loja.com' })).toBe('deny')
+})
+
+test('modo QA redireciona devflow e atividade move o painel', async ($, on) => {
+  machine(on, { cwd: '/h', text: QA_CFG })
+  on('tool.check', () => ({ decision: 'allow' }))
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  expect((await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })).text).toContain('devflow:qa')
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  expect(await stageLine($)).toContain('1')
+  await $.tool.call({ tool: 'Bash', command: 'npx cypress run --config baseUrl=https://staging.loja.com' } as any)
+  expect(await stageLine($)).toContain('3')
+  await $.tool.call({ tool: 'mcp__atlassian__uploadAttachment' } as any)
+  expect(await stageLine($)).toContain('6')
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: producao NFL-1' })
+  expect(await stageLine($)).toContain('7')
+})
+
+test('frase do fluxo de testes', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  let seen: readonly string[] | undefined
+  on('prompt.submit', (_, e) => { seen = e.context; return { text: e.text } })
+  await $.prompt.submit({ text: 'use o fluxo de testes para NFL-1' })
+  expect(seen?.some(c => c.includes('devflow:qa'))).toBe(true)
 })

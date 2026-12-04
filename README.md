@@ -73,7 +73,7 @@ Para quem define atividades sem mexer no código. Roda em 6 estágios, uma pergu
 3. Documento
 4. Revisão
 5. Aceite (gera o .docx com pandoc)
-6. Jira (cria a atividade e anexa o .docx assinado)
+6. Jira (cria a atividade e anexa o arquivo que você escolher (cópia assinada ou .docx))
 
 Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), mapeia as branches Production/Staging/Homolog, confere o conector Atlassian e o pandoc. Depois, `/devflow:po <atividade>`.
 

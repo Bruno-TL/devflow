@@ -182,7 +182,7 @@ export function poMcp(tool: string): Verdict {
   return null
 }
 
-export const isSigned = (text: string) => /^Status:\s*assinado\b/mi.test(text)
+export const isSigned = (text: string) => /^[ \t]*(?:[-*>][ \t]*)*(?:\*\*)?Status(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*assinado\b/mi.test(text)
 export const downgrade = (content: string) => /"mode"\s*:\s*"(dev|qa)"/.test(content)
 
 export const normalize = (path: string, home: string) => resolve(path, home, home)

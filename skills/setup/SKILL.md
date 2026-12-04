@@ -113,9 +113,9 @@ Monte `~/system-design/devflow.json` neste formato. Mostre o arquivo e grave dep
 
 Regras do arquivo:
 - `version` é `1`.
-- `mode` é `dev`, `po` ou `qa`. Ausente = `dev`. Preserve o valor que já existe, a menos que o usuário peça para trocar (a troca é com `/devflow:mode`).
+- `mode` é `dev`, `po` ou `qa`. Ausente = `dev`. Preserve o valor que já existe. Ele só muda com `/devflow:mode` ou no fim do setup do PO (P7).
 - `configured` lista os modos cujo setup terminou nesta máquina. **No fim de qualquer caminho (Dev ou PO), acrescente o modo sem duplicar** e preserve os que já estavam. Config antiga sem `configured` e sem `po`, com projetos, conta como `["dev"]`.
-- `po` só existe depois do setup do PO (campos `systemDesignRepo`, `jira` e `branches`, todos opcionais). Preserve o que já houver ao gravar pelo caminho Dev, e preserve `projects`, `links` e `mode` ao gravar pelo caminho PO.
+- `po` só existe depois do setup do PO (campos `systemDesignRepo`, `jira` e `branches`, todos opcionais). Preserve o que já houver ao gravar pelo caminho Dev, e, ao gravar pelo caminho PO, siga o P7 (merge, sem perder projetos Dev nem `links`).
 - Cada `name` é kebab-case e único.
 - `path` é absoluto, sem `/` no fim.
 - `via` é `docker`, `url`, `ngrok` ou `outro`.
@@ -151,7 +151,8 @@ Peça o link do repositório de system-design (GitHub).
 - Existe com o mesmo remoto (`git -C ~/system-design remote get-url origin`): `git -C ~/system-design pull --ff-only`.
 - Existe com **outro** remoto, ou não é um clone: **pare e pergunte**. Nunca sobrescreva.
 - Sem acesso: explique que o PO precisa pedir permissão de leitura do repositório no GitHub.
-- O `devflow.json` não deve ser versionado. Se `devflow.json` não estiver no `.gitignore` do clone, acrescente a linha `devflow.json` em `~/system-design/.git/info/exclude`.
+- O `devflow.json` não deve ser versionado. Se `devflow.json` não estiver no `.gitignore` do clone, acrescente a linha `devflow.json` em `~/system-design/.git/info/exclude` lendo o arquivo e gravando com Edit/Write (nunca `echo >>`: o Bash não pode escrever em `~/system-design`).
+- O `devflow.json` só é gravado no P7. Até lá o modo PO não está ativo e as travas não atrapalham o clone.
 
 ### P3. Projetos
 
@@ -179,6 +180,6 @@ Rode `pandoc --version`. Se faltar, mostre `sudo apt install pandoc` e rode **s�
 
 ### P7. Gravar
 
-Monte o `devflow.json` no formato do passo 7 do Dev, com `mode: "po"`, `projects` (só os do PO, com código clonado), `links: []` se não houver, `po.systemDesignRepo`, `po.jira` e `po.branches`. Preserve `links` e qualquer campo que já existia. Acrescente `"po"` em `configured` sem duplicar. Mostre o arquivo e grave depois da confirmação.
+Monte o `devflow.json` no formato do passo 7 do Dev. Se já existir, faça **merge**: `projects` por `name` (acrescenta ou atualiza os do PO e mantém os projetos Dev existentes), `links` intactos, `po` mesclado (`systemDesignRepo`, `jira` e `branches` por projeto). Acrescente `"po"` em `configured` sem duplicar e defina `mode: "po"`. Sem arquivo, crie com `links: []`. Mostre o arquivo e grave depois da confirmação.
 
 Ao terminar, diga que o painel já atualiza e que o fluxo começa com `/devflow:po <atividade>`.

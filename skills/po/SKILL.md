@@ -59,7 +59,7 @@ Levante com o PO, uma pergunta por vez: o problema, quem pede, quem aprova, o ob
 
 ## Estágio 3/6: Documento
 
-1. Copie `modelo.md` (na pasta desta skill, `skills/po/`) para `~/docs/po/<projeto>/YYYY-MM-DD-<slug>.md`. Crie a pasta se faltar. Use a data de hoje e um slug curto em kebab-case.
+1. Leia `modelo.md` (na pasta base desta skill, a "Base directory for this skill" que você recebeu) e crie o documento com Write em `~/docs/po/<projeto>/YYYY-MM-DD-<slug>.md`, sem usar `cp`. Crie a pasta se faltar. Use a data de hoje e um slug curto em kebab-case.
 2. Preencha as 14 seções. Invoque `user-stories` e `test-scenarios` para a seção 10, `job-stories` quando fizer sentido, e use `create-prd` como referência de estrutura.
 3. Novo e legado: busque as regras de negócio no código **antes** de escrever "Como funciona hoje" e "Regras de negócio".
 4. Cada situação muda o documento:
@@ -81,9 +81,9 @@ Invoque `pre-mortem`. Procure lacunas, contradições com o código, riscos e d�
    ```
 
 2. Diga ao PO onde está o .docx para enviar ao cliente. **Pare e espere** o PO dizer quem aceitou e quando. Não avance sem essa resposta.
-3. Com a resposta, grave na Identificação do `.md`: `Status: assinado` e `Aceite: <nome>, <data>`. Preencha também a tabela da seção 13.
+3. Com a resposta, faça **um único Edit** no `.md`: preencha a tabela da seção 13, a linha `Aceite: <nome>, <data>` na Identificação e, por último nesse mesmo Edit, troque `Status: rascunho` por `Status: assinado`. Nunca faça um segundo Edit depois de o status estar assinado.
 
-**Depois do aceite**, qualquer mudança vira novo arquivo `...-v2.md` (copie o assinado, suba a `Versão`, volte `Status` para `rascunho`) e o fluxo volta ao Estágio 5/6. Não edite o `.md` assinado nem regere o .docx dele: o mod pede autorização.
+**Depois do aceite**, qualquer mudança vira novo arquivo `...-v2.md` (copie o assinado, suba a `Versão`, volte `Status` para `rascunho`) e o fluxo volta ao Estágio 5/6. Não edite o `.md` assinado nem regere o .docx dele: o mod pede autorização. O único Edit esperado no documento assinado é o do link do Jira.
 
 ## Estágio 6/6: Jira
 
@@ -94,7 +94,7 @@ Só depois do aceite confirmado.
 3. A descrição é o documento inteiro, com a linha `Aceite: <nome>, <data>` no topo.
    Acima de ~30 mil caracteres, envie o resumo (seções 1 a 3, 6, 7, 10 e 14) e peça ao PO para anexar o .docx completo à mão.
 4. Crie a atividade com a tool MCP da Atlassian de criar issue.
-5. Grave o link no campo `Jira:` da Identificação e mostre o link ao PO.
+5. Grave o link no campo `Jira:` da Identificação e mostre o link ao PO. Esse Edit mexe num documento já assinado, então o mod vai pedir autorização: avise o PO antes, dizendo que é só para registrar o link do Jira, e peça que autorize.
 6. O conector pode não anexar arquivos. Nesse caso, peça ao PO para anexar à mão o .docx/PDF assinado à atividade.
 
 Editar ou transicionar uma atividade já criada pede autorização do usuário.

@@ -77,6 +77,11 @@ test('poMcp', () => {
 test('isSigned e downgrade', () => {
   expect(isSigned('# Doc\n\nStatus: assinado\n')).toBe(true)
   expect(isSigned('Status: rascunho')).toBe(false)
+  expect(isSigned('- Status: assinado')).toBe(true)
+  expect(isSigned('> * **Status:** assinado')).toBe(true)
+  expect(isSigned('- **Status**: assinado')).toBe(true)
+  expect(isSigned('- Status: rascunho')).toBe(false)
+  expect(isSigned('Notas: será assinado depois')).toBe(false)
   expect(downgrade('{"version":1,"mode": "dev"}')).toBe(true)
   expect(downgrade('"mode":"qa"')).toBe(true)
   expect(downgrade('"mode": "po"')).toBe(false)

@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer, SessionContextUsage, SessionCost, SessionRateLimit } from 'claude-code'
 
-import type { Flow, Limit, Meter, Modes } from '../types'
+import type { Flow, Limit, Meter, Modes, Role } from '../types'
 import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
-import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, resolveProjects, type Config } from './projects'
+import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, resolveProjects, type Config, type Mode } from './projects'
+import { MODE_LABEL, modeRows, rowText } from './modes'
 
 const PANE = 'devflow'
 const TITLE = 'Devflow'
@@ -11,7 +12,7 @@ const TITLE = 'Devflow'
 type Stage = { id: string; label: string; skills: string[] }
 
 // Ordem do fluxo. Cada skill (último segmento do nome, sem "plugin:") leva a um estágio.
-const STAGES: Stage[] = [
+const DEV_STAGES: Stage[] = [
   { id: 'brainstorm', label: 'Brainstorm', skills: ['brainstorming'] },
   { id: 'plan', label: 'Plano', skills: ['writing-plans'] },
   {
@@ -38,6 +39,22 @@ const STAGES: Stage[] = [
   },
 ]
 
+const PO_STAGES: Stage[] = [
+  { id: 'contexto', label: 'Contexto', skills: [] },
+  {
+    id: 'descoberta',
+    label: 'Descoberta',
+    skills: ['stakeholder-map', 'identify-assumptions-existing', 'identify-assumptions-new', 'interview-script'],
+  },
+  { id: 'documento', label: 'Documento', skills: ['user-stories', 'test-scenarios', 'create-prd', 'job-stories'] },
+  { id: 'revisao', label: 'Revisão', skills: ['pre-mortem'] },
+  { id: 'aceite', label: 'Aceite', skills: [] },
+  { id: 'jira', label: 'Jira', skills: [] },
+]
+
+const STAGES_BY_MODE: Record<Mode, Stage[]> = { dev: DEV_STAGES, po: PO_STAGES, qa: DEV_STAGES }
+const stagesOf = (mode: Mode) => STAGES_BY_MODE[mode]
+
 const EMPTY_FLOW: Flow = { stage: null, prev: null, skill: null, visited: [], changedAt: 0 }
 
 const flow = atom({ plugin: 'devflow', key: 'flow' } as const, EMPTY_FLOW, { shape: 'flow-1' })
@@ -47,6 +64,8 @@ const modes = atom(
   { shape: 'modes-1' },
 )
 const meter = atom({ plugin: 'devflow', key: 'meter' } as const, null, { shape: 'meter-1' })
+const EMPTY_ROLE: Role = { current: 'dev', configured: [], paths: [] }
+const role = atom({ plugin: 'devflow', key: 'role' } as const, EMPTY_ROLE, { shape: 'role-1' })
 const projects = atom({ plugin: 'devflow', key: 'projects' } as const, null as string | null, { shape: 'projects-1' })
 
 // ---------- projetos da máquina (~/system-design/devflow.json) ----------
@@ -66,6 +85,20 @@ async function loadConfig($: EngineInterface, home: string): Promise<{ cfg: Conf
   }
   const cfg = text === null ? null : parseConfig(text)
   return { cfg, invalid: !cfg }
+}
+
+// Lê o modo e os projetos da config; config ausente ou inválida volta ao padrão.
+async function loadRole($: EngineInterface): Promise<Role> {
+  let next = EMPTY_ROLE
+  try {
+    const home = (await $.env.get('HOME')) ?? ''
+    const { cfg } = await loadConfig($, home)
+    if (cfg) next = { current: cfg.mode, configured: cfg.configured, paths: cfg.projects.map(p => p.path) }
+  } catch {
+    // sem config legível: fica no padrão
+  }
+  await update($, role, () => next)
+  return next
 }
 
 // Pasta usada para achar os projetos: a da sessão, ou o repositório principal quando é uma worktree fora dele.
@@ -103,6 +136,7 @@ async function projectContext($: EngineInterface): Promise<string> {
 
 // "use o fluxo de desenvolvimento", "utilize o fluxo de desenvolvimento" (tolera "use o o", acentos e caixa).
 const START = /\b(use|usa|utilize|utiliza|usar|utilizar)\s+(o\s+)*fluxo\s+de\s+desenvolvimento\b/
+const START_PO = /\b(use|usa|utilize|utiliza|usar|utilizar)\s+(o\s+)*fluxo\s+de\s+documenta[cç][aã]o\b/
 
 // ---------- travas de segurança ----------
 
@@ -142,17 +176,17 @@ const literalReason = (file: string) =>
   `devflow: parece senha/token literal em ${file}. Use variável de ambiente (.env + env()). Se for falso positivo, peça ao usuário para escrever ele mesmo.`
 
 const short = (skill: string) => skill.split(':').pop() ?? skill
-const stageOf = (skill: string) => STAGES.find(s => s.skills.includes(short(skill)))
-const indexOf = (id: string | null) => STAGES.findIndex(s => s.id === id)
+const stageOf = (mode: Mode, skill: string) => stagesOf(mode).find(s => s.skills.includes(short(skill)))
+const indexOf = (mode: Mode, id: string | null) => stagesOf(mode).findIndex(s => s.id === id)
 
-async function goTo($: EngineInterface, stageId: string, skill: string | null) {
+async function goTo($: EngineInterface, mode: Mode, stageId: string, skill: string | null) {
   const now = await $.clock.now()
   await update($, flow, f => {
     if (f.stage === stageId) return { ...f, skill: skill ?? f.skill }
     const visited = f.stage && !f.visited.includes(f.stage) ? [...f.visited, f.stage] : f.visited
     return { stage: stageId, prev: f.stage, skill, visited, changedAt: now }
   })
-  const label = STAGES[indexOf(stageId)]?.label ?? stageId
+  const label = stagesOf(mode)[indexOf(mode, stageId)]?.label ?? stageId
   $.ui.status(`devflow: ${label}`)
 }
 
@@ -162,7 +196,15 @@ const TEST_CMD = /\b(test:unit|jest|vitest|pytest|phpunit|artisan\s+test|(npm|pn
 const FINISH_CMD = /\bgit\s+push\b|\bgh\s+pr\s+create\b/
 const REVIEW_AGENT = /review|revis/i
 
-function activityStage(e: { tool: string } & Record<string, unknown>): [string, string] | null {
+const PANDOC_CMD = /\bpandoc\b/
+const JIRA_CREATE = /^mcp__.*atlassian.*create.*issue/i
+
+function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>): [string, string] | null {
+  if (mode === 'po') {
+    if (e.tool === 'Bash' && PANDOC_CMD.test(String(e.command ?? ''))) return ['aceite', 'pandoc']
+    if (JIRA_CREATE.test(e.tool)) return ['jira', 'criar issue']
+    return null
+  }
   if (e.tool === 'Bash') {
     const cmd = String(e.command ?? '')
     if (FINISH_CMD.test(cmd)) return ['finish', FINISH_CMD.exec(cmd)![0]]
@@ -172,9 +214,9 @@ function activityStage(e: { tool: string } & Record<string, unknown>): [string, 
   return null
 }
 
-async function advance($: EngineInterface, stageId: string, what: string) {
+async function advance($: EngineInterface, mode: Mode, stageId: string, what: string) {
   const f = await read($, flow)
-  if (f.stage && indexOf(stageId) > indexOf(f.stage)) await goTo($, stageId, what)
+  if (f.stage && indexOf(mode, stageId) > indexOf(mode, f.stage)) await goTo($, mode, stageId, what)
 }
 
 type Reading = { context: SessionContextUsage; rateLimits: SessionRateLimit[]; cost?: SessionCost }
@@ -223,10 +265,11 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     configWarned = false
     await $.command.register({ name: 'devflow-pane', description: 'Abre o painel do Devflow' })
+    const mode0 = (await loadRole($)).current
     await $.command.register({
       name: 'devflow-stage',
       description: 'Marca o estágio atual do Devflow à mão',
-      argumentHint: STAGES.map(s => s.id).join('|'),
+      argumentHint: stagesOf(mode0).map(s => s.id).join('|'),
     })
     await $.command.register({ name: 'devflow-reset', description: 'Zera o diagrama do Devflow' })
 
@@ -263,8 +306,9 @@ export const register: Register = on => {
 
   on('command.run', { command: 'devflow-stage' }, async ($, e) => {
     const id = e.args.trim()
-    if (indexOf(id) < 0) return { text: `Estágios: ${STAGES.map(s => s.id).join(', ')}` }
-    await goTo($, id, null)
+    const mode = (await read($, role)).current
+    if (indexOf(mode, id) < 0) return { text: `Estágios: ${stagesOf(mode).map(s => s.id).join(', ')}` }
+    await goTo($, mode, id, null)
     return { text: `Devflow: estágio ${id}.` }
   })
 
@@ -272,7 +316,26 @@ export const register: Register = on => {
   on('skill.prompt', async ($, e, next) => {
     const name = short(e.skill)
     if (name === 'devflow') {
+      const { current } = await loadRole($)
+      if (current === 'po') {
+        const r = await next(e)
+        return {
+          text: `${r.text}\n\ndevflow: modo PO ativo. Não siga o fluxo Dev: invoque a skill "devflow:po" com a ferramenta Skill, passando a mesma tarefa.`,
+        }
+      }
       await update($, flow, () => EMPTY_FLOW)
+      let block: string | null = null
+      try {
+        block = await projectContext($)
+      } catch {
+        // config é extra: qualquer falha segue o fluxo sem bloco
+      }
+      const r = await next(e)
+      return block ? { text: `${r.text}\n\n${block}` } : r
+    } else if (name === 'po') {
+      await loadRole($)
+      await update($, flow, () => EMPTY_FLOW)
+      await goTo($, 'po', 'contexto', null)
       let block: string | null = null
       try {
         block = await projectContext($)
@@ -286,9 +349,10 @@ export const register: Register = on => {
     } else if (name === 'ponytail') {
       await update($, modes, m => ({ ...m, ponytail: true }))
     } else {
-      const stage = stageOf(e.skill)
+      const mode = (await read($, role)).current
+      const stage = stageOf(mode, e.skill)
       if (stage) {
-        await goTo($, stage.id, name)
+        await goTo($, mode, stage.id, name)
         const five = fiveHour(await read($, meter))
         if (five && five.percentUsed >= PAUSE_AT) {
           const r = await next(e)
@@ -303,14 +367,17 @@ export const register: Register = on => {
     const t = e.text.toLowerCase()
     if (/\bstop caveman\b/.test(t)) await update($, modes, m => ({ ...m, caveman: false }))
     if (/\bstop ponytail\b/.test(t)) await update($, modes, m => ({ ...m, ponytail: false }))
-    if (START.test(t) && !t.trimStart().startsWith('/')) {
+    const po = START_PO.test(t)
+    const asked = po || START.test(t)
+    if (asked && !t.trimStart().startsWith('/')) {
+      const target = po || (await read($, role)).current === 'po' ? 'devflow:po' : 'devflow:devflow'
       await update($, flow, () => EMPTY_FLOW)
       void $.ui.open({ id: PANE, title: TITLE })
       return next({
         ...e,
         context: [
           ...(e.context ?? []),
-          'O usuário pediu o fluxo de desenvolvimento. Antes de qualquer outra coisa, invoque a skill "devflow:devflow" com a ferramenta Skill, passando como args a tarefa descrita na mensagem (sem a frase de ativação). Se a mensagem não tiver tarefa, invoque sem args e pergunte qual é a tarefa.',
+          `O usuário pediu o fluxo de ${target === 'devflow:po' ? 'documentação' : 'desenvolvimento'}. Antes de qualquer outra coisa, invoque a skill "${target}" com a ferramenta Skill, passando como args a tarefa descrita na mensagem (sem a frase de ativação). Se a mensagem não tiver tarefa, invoque sem args e pergunte qual é a tarefa.`,
         ],
       })
     }
@@ -334,8 +401,12 @@ export const register: Register = on => {
 
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
-    const hit = 'deny' in r || r.isError ? null : activityStage(e as never)
-    if (hit) await advance($, hit[0], hit[1])
+    const failed = 'deny' in r || r.isError
+    const mode = (await read($, role)).current
+    const hit = failed ? null : activityStage(mode, e as never)
+    if (hit) await advance($, mode, hit[0], hit[1])
+    const written = String((e as { file_path?: unknown }).file_path ?? '')
+    if (!failed && (e.tool === 'Write' || e.tool === 'Edit') && written.endsWith('/system-design/devflow.json')) await loadRole($)
     return r
   })
 
@@ -379,7 +450,9 @@ export const register: Register = on => {
     const pj = await read($, projects)
     const mt = await read($, meter)
     const now = await $.clock.now()
-    const cur = indexOf(f.stage)
+    const rl = await read($, role)
+    const STAGES = stagesOf(rl.current)
+    const cur = indexOf(rl.current, f.stage)
     const width = Math.max(8, Math.min(20, (e.props.bodyColumns ?? 40) - 24))
     const isFresh = f.changedAt > 0 && now - f.changedAt < 4000
 
@@ -447,8 +520,17 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column">
+        <Text bold>Modo atual: {MODE_LABEL[rl.current]}</Text>
+        {modeRows(rl.current, rl.configured).map(row => (
+          <Text
+            bold={row.status === 'ativo'}
+            color={row.status === 'ativo' ? (row.note === 'falta setup' ? 'warning' : 'claude') : row.status === 'configurado' ? 'success' : undefined}
+            dimColor={row.status === 'inativo'}
+          >
+            {rowText(row)}
+          </Text>
+        ))}
         <Box>
-          <Text bold>Modos </Text>
           <Text color={md.caveman ? 'success' : undefined} dimColor={!md.caveman}>
             caveman {md.caveman ? 'on' : 'off'}
           </Text>
@@ -459,7 +541,7 @@ export const register: Register = on => {
         </Box>
         {pj ? <Text dimColor>{pj}</Text> : null}
         <Text> </Text>
-        {cur < 0 ? <Text dimColor>Nenhum estágio ainda. Rode /devflow:devflow.</Text> : null}
+        {cur < 0 ? <Text dimColor>Nenhum estágio ainda. Rode {rl.current === 'po' ? '/devflow:po' : '/devflow:devflow'}.</Text> : null}
         {rows}
         <Text> </Text>
         <Text bold>Uso</Text>

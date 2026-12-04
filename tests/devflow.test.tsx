@@ -248,3 +248,80 @@ test('travas de segredo', async ($, on) => {
   expect((await check($, 'Bash', { command: `curl -H "x: ghp_${A36}" u` })).decision).toBe('deny')
   expect((await check($, 'Read', { file_path: '/home/u/.ssh/id_ed25519' })).decision).toBe('deny')
 })
+
+// ---------- modos (dev/po/qa) ----------
+
+const PO_CFG = JSON.stringify({ ...CFG, mode: 'po', configured: ['dev', 'po'] })
+const stageLine = async ($: any) => {
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const t = (await ui.find({ type: 'Text', text: /^▶/ }))?.text
+  await ui.unmount()
+  return t
+}
+
+test('painel mostra modo e status', async ($, on) => {
+  machine(on, { cwd: '/h', text: PO_CFG })
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^Modo atual: PO$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /PO\s+▶ Ativo/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Dev\s+Configurado/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /QA\s+Inativo · em breve/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /^▶/ }))?.text).toContain('1') // ▶ 1 = Contexto
+  await ui.unmount()
+})
+
+test('config antiga = Dev ativo sem falta setup', async ($, on) => {
+  machine(on, { cwd: '/h/loja/front' })
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /^Dev\s/ }))?.text).toBe('Dev   ▶ Ativo')
+  await ui.unmount()
+})
+
+test('modo PO redireciona devflow e skills PO movem o painel', async ($, on) => {
+  machine(on, { cwd: '/h', text: PO_CFG })
+  const r = await $.skill.prompt({ skill: 'devflow:devflow', text: 'TAREFA' })
+  expect(r.text).toContain('devflow:po')
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  await $.skill.prompt({ skill: 'pm-execution:user-stories', text: 'x' })
+  expect(await stageLine($)).toContain('3')
+  await $.skill.prompt({ skill: 'superpowers:brainstorming', text: 'x' })
+  expect(await stageLine($)).toContain('3')
+})
+
+test('atividade PO: pandoc → Aceite, criar issue → Jira', async ($, on) => {
+  machine(on, { cwd: '/h', text: PO_CFG })
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  await $.tool.call({ tool: 'Bash', command: 'npm run test' } as any)
+  expect(await stageLine($)).toContain('1')
+  await $.tool.call({ tool: 'Bash', command: 'pandoc a.md -o a.docx' } as any)
+  expect(await stageLine($)).toContain('5')
+  await $.tool.call({ tool: 'mcp__atlassian__createJiraIssue' } as any)
+  expect(await stageLine($)).toContain('6')
+})
+
+test('gravar devflow.json relê o modo', async ($, on) => {
+  const env: any = { cwd: '/h', text: JSON.stringify(CFG) }
+  machine(on, env)
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })
+  env.text = PO_CFG
+  await $.tool.call({ tool: 'Write', file_path: '/h/system-design/devflow.json' } as any)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^Modo atual: PO$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('frase do fluxo de documentação', async ($, on) => {
+  mock.clock(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  let seen: readonly string[] | undefined
+  on('prompt.submit', (_, e) => {
+    seen = e.context
+    return { text: e.text }
+  })
+  await $.prompt.submit({ text: 'use o fluxo de documentação para X' })
+  expect(seen?.some(c => c.includes('devflow:po'))).toBe(true)
+})

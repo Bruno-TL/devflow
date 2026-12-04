@@ -72,6 +72,12 @@ test('poMcp', () => {
   for (const t of ['mcp__1a59c906-04da__createJiraIssue', 'mcp__MCP_DOCKER__jira_create_issue', 'mcp__MCP_DOCKER__jira_get_issue', 'mcp__MCP_DOCKER__jira_get_link_types', 'mcp__MCP_DOCKER__get_file_contents'])
     expect(poMcp(t)).toBeNull()
   expect(poMcp('mcp__atlassian__getVisibleJiraProjects')).toBeNull()
+  for (const t of ['mcp__atlassian__executeWrite', 'mcp__atlassian__executeDestructive', 'mcp__abc-123__executeWrite', 'mcp__MCP_DOCKER__executeDestructive',
+    'mcp__atlassian__deleteJiraIssue', 'mcp__atlassian__deleteJiraComment', 'mcp__atlassian__deleteJiraIssueAttachment', 'mcp__atlassian__addOrEditJiraIssueComment',
+    'mcp__plugin_x_atlassian__editJiraIssue'])
+    expect(poMcp(t)?.decision).toBe('ask')
+  for (const t of ['mcp__atlassian__uploadAttachmentToJiraIssue', 'mcp__atlassian__createJiraIssue', 'mcp__atlassian__executeRead'])
+    expect(poMcp(t)).toBeNull()
 })
 
 test('isSigned e downgrade', () => {

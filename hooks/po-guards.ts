@@ -178,6 +178,7 @@ export function poMcp(tool: string): Verdict {
   const [server = '', action = ''] = tool.replace(/^mcp__/, '').split('__')
   if (GH_WRITE.test(action.toLowerCase())) return deny(`${action} (GitHub)`)
   if (/github/i.test(server) && !/^(get|list|search|read|view|download|check|find)/i.test(action)) return deny(`${action} (GitHub)`)
+  if (/^execute(Write|Destructive)$/.test(action)) return ask(action) // gateway Atlassian: edição/remoção genéricas
   if ((/atlassian|jira|confluence/i.test(server) || /jira|confluence/i.test(action)) && ATL_WRITE.test(action)) return ask(action)
   return null
 }

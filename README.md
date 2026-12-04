@@ -61,7 +61,7 @@ Quando a sessão está dentro de um projeto registrado, ou numa pasta que conté
 O devflow tem três modos: **Dev** (o fluxo acima), **PO** e **QA**. O modo vale para a máquina e fica em `~/system-design/devflow.json`.
 
 - `/devflow:mode` mostra o modo atual e o status de cada um (Ativo, Configurado, Inativo).
-- `/devflow:mode po|dev|qa` troca de modo. Sair do PO pede confirmação, porque as travas dele saem.
+- `/devflow:mode po|dev|qa` troca de modo. Sair do PO ou do QA pede confirmação, porque as travas deles saem.
 - O painel lateral mostra os três modos com o status de cada um.
 
 ## Modo PO
@@ -118,7 +118,7 @@ Para quem testa as atividades sem mexer no código. Entrada: `/devflow:qa <CHAVE
 Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, só leitura), as URLs de staging/homolog/production, Cypress/Postman (só se você tem e quer usar), o conector Atlassian e o pandoc. Tudo vai para o bloco `qa` do `devflow.json`.
 
 **Travas do QA** (mensagens começam com `devflow (QA):`):
-- **Banco de dados:** qualquer cliente ou MCP de banco é barrado, até para leitura.
+- **Banco de dados:** clientes comuns de banco (`mysql`, `mariadb`, `psql`, `mongo*`, `redis-cli`, `sqlite3`, dumps/restores, `artisan tinker/db/migrate`, `bin/magento db:`/`setup:db*`, `magerun db:` e afins) e MCPs com nome ou ação de banco são barrados, até para leitura. A lista é fixa: não é uma sandbox.
 - **Production:** comando, WebFetch, navegação do Chrome ou entrada de MCP com host de Production (inclusive `www.`) é barrado. Tools do Jira/Atlassian passam, porque só carregam texto.
 - **Aba do Chrome em Production:** trava as outras ações do Chrome até navegar para staging/homolog.
 - **Computer-use:** barrado.
@@ -126,7 +126,7 @@ Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, s
 - **Cypress/newman** (também `npm run` de scripts `cy`, `e2e` ou `newman`) sem alvo explícito de staging/homolog pedem confirmação.
 - **Código dos projetos é só leitura**, exceto as pastas de Cypress/Postman configuradas. Instalar dependências só é liberado (com confirmação) dentro dessas pastas.
 - **Git:** `commit` e `push` são barrados.
-- **Jira:** editar, transicionar e comentar pedem confirmação.
+- **Jira:** editar, transicionar e comentar pedem confirmação na ferramenta. Criar atividade e anexar arquivo passam na ferramenta; o fluxo do QA só envia depois da sua confirmação.
 - **Config:** sair do modo QA ou mudar os alvos de `qa` no `devflow.json` pede confirmação.
 - As travas protegem contra engano do Claude; não são uma sandbox.
 

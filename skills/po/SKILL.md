@@ -41,8 +41,7 @@ As skills de descoberta, documento e revisão vêm do plugin `pm-skills` (`/devf
    "De qual ambiente pego o código para contexto? Production | Staging | Homolog | Não usar código".
    Mostre só os ambientes que existem em `po.branches[projeto]`. Com a escolha, atualize só essa branch (`<path>` é o `path` do projeto):
    - `git -C <path> fetch --depth 1 origin <branch>`
-   - `git -C <path> switch <branch>` (se a branch local não existir, `git -C <path> switch -c <branch> --track origin/<branch>`)
-   - `git -C <path> merge --ff-only origin/<branch>`
+   - `git -C <path> switch --detach origin/<branch>` (clone raso: `merge --ff-only` falha com "unrelated histories")
 
    Se algum passo falhar, avise o PO e siga com o que tem. Nunca use `reset --hard` nem apague nada.
 5. Registre `Base do código: <Ambiente> (<branch>, commit <git -C <path> rev-parse --short HEAD>)`. Sem código: `Base do código: não usado`.
@@ -81,9 +80,9 @@ Invoque `pre-mortem`. Procure lacunas, contradições com o código, riscos e d�
    ```
 
 2. Diga ao PO onde está o .docx para enviar ao cliente. **Pare e espere** o PO dizer quem aceitou e quando. Não avance sem essa resposta.
-3. Com a resposta, faça **um único Edit** no `.md`: preencha a tabela da seção 13, a linha `Aceite: <nome>, <data>` na Identificação e, por último nesse mesmo Edit, troque `Status: rascunho` por `Status: assinado`. Nunca faça um segundo Edit depois de o status estar assinado.
+3. Com a resposta, grave o aceite: um Write com o arquivo inteiro, ou Edits em que `Status: assinado` só entra no último. Preencha a tabela da seção 13 e a linha `Aceite: <nome>, <data>` na Identificação. Nunca faça um Edit depois de o status estar assinado.
 
-**Depois do aceite**, qualquer mudança vira novo arquivo `...-v2.md` (copie o assinado, suba a `Versão`, volte `Status` para `rascunho`) e o fluxo volta ao Estágio 5/6. Não edite o `.md` assinado nem regere o .docx dele: o mod pede autorização. O único Edit esperado no documento assinado é o do link do Jira.
+**Depois do aceite**, qualquer mudança vira novo arquivo `...-v2.md` (leia o assinado e crie o `-v2.md` com Write, já com `Status: rascunho` e a `Versão` nova; nunca `cp`, que nasce assinado e trava o primeiro Edit) e o fluxo volta ao Estágio 5/6. Não edite o `.md` assinado nem regere o .docx dele: o mod pede autorização. O único Edit esperado no documento assinado é o do link do Jira.
 
 ## Estágio 6/6: Jira
 
@@ -95,6 +94,6 @@ Só depois do aceite confirmado.
    O formato aceito (Markdown ou ADF) e o limite de tamanho não são documentados. Acima de ~30 mil caracteres, envie o resumo (seções 1 a 3, 6, 7, 10 e 14) e anexe o .docx completo (passo 6).
 4. Crie a atividade com a tool MCP da Atlassian de criar issue.
 5. Grave o link no campo `Jira:` da Identificação e mostre o link ao PO. Esse Edit mexe num documento já assinado, então o mod vai pedir autorização: avise o PO antes, dizendo que é só para registrar o link do Jira, e peça que autorize.
-6. Anexe o .docx assinado à atividade com `uploadAttachmentToJiraIssue` (a tool pode pedir autorização). Só se essa tool não existir, peça ao PO para anexar à mão.
+6. Pergunte ao PO qual arquivo anexar (a cópia assinada que ele recebeu do cliente, ou o .docx exportado, que não é a versão assinada). Anexe com `uploadAttachmentToJiraIssue` (a tool pode pedir autorização). Se a tool não existir ou falhar, peça ao PO para anexar à mão.
 
 Editar ou transicionar uma atividade já criada pede autorização do usuário.

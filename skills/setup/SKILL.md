@@ -1,7 +1,7 @@
 ---
 name: setup
 description: Configura o devflow nesta máquina — projetos, como se comunicam, CLAUDE.md, guias de system-design e plugins. Use em /devflow:setup, ou quando o usuário pedir para configurar o devflow, registrar um projeto ou atualizar os guias de um projeto.
-argument-hint: [o que mudar]
+argument-hint: [po | o que mudar]
 ---
 
 # Devflow setup
@@ -19,9 +19,9 @@ Use sempre o caminho absoluto. Descubra a home com `echo $HOME`.
 ## 1. Estado atual
 
 Leia `~/system-design/devflow.json` com Read.
-- **Modo PO:** se `mode` for `po`, ou se o usuário pedir setup de PO, siga a seção **"Modo PO"** (mais abaixo) e **pule os passos 3 a 6 do Dev**. Nos outros casos, siga o caminho Dev abaixo.
+- **Modo PO:** se `mode` for `po`, se o argumento for `po` (`/devflow:setup po`), ou se o usuário pedir setup de PO, siga a seção **"Modo PO"** (mais abaixo) e **pule os passos 3 a 6 do Dev**. Nos outros casos, siga o caminho Dev abaixo.
 - **Se existe:** mostre um resumo com os projetos (nome, caminho, stack), os links e quais projetos já têm `docs/README.md`. Pergunte o que mudar: adicionar projeto, remover, editar links, atualizar guias ou revisar plugins. Faça só os passos que valem para a resposta.
-- **Se não existe:** faça o setup do zero, passos 2 a 7 (modo Dev).
+- **Se não existe:** pergunte "Dev ou PO?". PO segue a seção "Modo PO"; Dev faz o setup do zero, passos 2 a 7.
 
 ## 2. Plugins
 
@@ -145,7 +145,7 @@ Rode `claude plugin list` e mostre só o que falta, com os comandos:
 - Rode cada comando **só com aprovação** e avise que plugin instalado só vale em sessão nova.
 - **Opcionais:** `product-management` e `engineering` (Anthropic). Os dois trazem conectores MCP de terceiros (Slack, Linear, Notion e outros) que enviariam dados para fora. Plugins habilitados conectam seus MCPs no início da sessão, antes de qualquer autenticação, então **bloqueie antes de instalar**. Só ofereça com este procedimento, com aprovação do PO em cada passo:
   1. Leia o `.mcp.json` do plugin (no marketplace dele) e liste as URLs dos servidores.
-  2. Grave em `~/.claude/settings.json` (com Read + Edit, sem apagar nada) uma entrada por servidor: `{ "deniedMcpServers": [ { "serverUrl": "https://mcp.exemplo.com/*" } ] }`. Prefira `serverUrl`; `serverName` (`plugin:<plugin>:<servidor>`) é só rótulo. Não servem `disabledMcpjsonServers` nem `enabledMcpjsonServers` (só valem para o `.mcp.json` do projeto).
+  2. Grave em `~/.claude/settings.json` (com Read + Edit, sem apagar nada; se `mode` já for `po`, a trava barra essa escrita: mostre o trecho JSON exato e peça ao PO para colar, e confirme em `/mcp`; não tente contornar) uma entrada por servidor: `{ "deniedMcpServers": [ { "serverUrl": "https://mcp.exemplo.com/*" } ] }`. Prefira `serverUrl`; `serverName` (`plugin:<plugin>:<servidor>`) é só rótulo. Não servem `disabledMcpjsonServers` nem `enabledMcpjsonServers` (só valem para o `.mcp.json` do projeto).
   3. Só então instale/habilite o plugin e confirme em `/mcp`, numa sessão nova, que esses servidores não estão conectados. Se algum estiver, desabilite-o ali (`/mcp`, Disable) e avise o PO.
   Se o PO não quiser esse trabalho, não ofereça: os plugins `pm-skills` bastam.
 

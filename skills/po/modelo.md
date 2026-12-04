@@ -7,6 +7,7 @@
 - Base do código: <Ambiente> (<branch>, commit <hash curto>) | não usado
 - PO: <nome>
 - Data: <AAAA-MM-DD>
+- Aceite: —
 - Versão: v1
 - Status: rascunho
 - Jira: <link, preenchido no fim>

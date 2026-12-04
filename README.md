@@ -40,6 +40,8 @@ Um painel lateral mostra o estágio atual, o uso de contexto e os limites de uso
    /devflow:setup
    ```
 
+   O setup pergunta se você é Dev ou PO. PO pode ir direto com `/devflow:setup po`.
+
    O setup confere os plugins (Superpowers, caveman, ponytail), pergunta quais projetos você usa e onde eles ficam, quais conversam entre si e por onde (docker, URL, ngrok), e oferece gerar os guias de system-design de cada projeto a partir do código.
 
 ## Uso
@@ -73,12 +75,13 @@ Para quem define atividades sem mexer no código. Roda em 6 estágios, uma pergu
 5. Aceite (gera o .docx com pandoc)
 6. Jira (cria a atividade e anexa o .docx assinado)
 
-Setup: `/devflow:setup` no caminho PO clona o system-design e os projetos (só leitura), mapeia as branches Production/Staging/Homolog, confere o conector Atlassian e o pandoc. Depois, `/devflow:po <atividade>`.
+Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), mapeia as branches Production/Staging/Homolog, confere o conector Atlassian e o pandoc. Depois, `/devflow:po <atividade>`.
 
 **Onde fica o documento:** `~/docs/po/<projeto>/YYYY-MM-DD-<slug>.md` (e o `.docx` ao lado).
 
 **Travas do PO:**
-- Escrita só em `~/docs/po/`, `~/system-design/` e na memória do Claude. Código dos projetos, `git commit/pull/merge`, `npm install` e afins são barrados.
+- Escrita só em `~/docs/po/`, `~/system-design/devflow.json` (mais o `.git/info/exclude` do system-design), `/tmp` e na memória e planos do Claude. Código dos projetos, `git commit/pull/merge`, `npm install` e afins são barrados.
+- As travas cobrem os comandos de escrita comuns e protegem contra engano do Claude; não são uma sandbox.
 - GitHub só leitura (criar PR, push e semelhantes são barrados, também via conector).
 - Editar, mover ou apagar no Jira pede autorização, inclusive pelo gateway `executeWrite`/`executeDestructive`. Criar atividade e anexar arquivo passam.
 - Documento com `Status: assinado` não é alterado sem autorização. Mudança vira `-v2`.

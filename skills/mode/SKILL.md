@@ -35,7 +35,7 @@ Termine listando as opções: `/devflow:mode po`, `/devflow:mode dev`, `/devflow
 2. **Saindo do PO** (modo atual `po` e novo modo diferente): avise que as travas do PO saem (código liberado, GitHub liberado) e peça confirmação ao usuário **antes de gravar**. Sem confirmação, não grave. O mod também pergunta na hora da escrita.
 3. Grave o `mode` no `devflow.json` **preservando todos os outros campos** (`projects`, `links`, `configured`, `po` e qualquer outro). Leia o arquivo, troque só `mode` e escreva de volta com Edit (ou Write com o conteúdo completo).
 4. Se o arquivo não existir:
-   - Para `po` com `~/system-design/.git` ausente: **não crie** o `devflow.json`. Mande o usuário para `/devflow:setup` (caminho PO), que clona o system-design primeiro e grava o `devflow.json` com `mode: "po"` no fim. Pare aqui.
+   - Para `po` com `~/system-design/.git` ausente: **não crie** o `devflow.json`. Mande o usuário para `/devflow:setup po` (caminho PO), que clona o system-design primeiro e grava o `devflow.json` com `mode: "po"` no fim. Pare aqui.
    - Nos demais casos, crie `~/system-design/devflow.json` com:
 
    ```json
@@ -47,6 +47,6 @@ Termine listando as opções: `/devflow:mode po`, `/devflow:mode dev`, `/devflow
 
 ## Próximo passo
 
-- **PO** sem `po.systemDesignRepo`: sugira `/devflow:setup` para configurar o modo PO. Com setup feito, sugira `/devflow:po <atividade>`.
+- **PO** sem `po.systemDesignRepo`: sugira `/devflow:setup po` para configurar o modo PO. Com setup feito, sugira `/devflow:po <atividade>`.
 - **Dev:** sugira `/devflow:devflow <tarefa>`. Sem projetos, lembre do `/devflow:setup` (opcional).
 - **QA:** diga "ainda não disponível; painel Dev". O modo grava, mas o painel e o fluxo seguem o do Dev.

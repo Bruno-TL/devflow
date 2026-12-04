@@ -350,3 +350,23 @@ test('modo dev não aplica travas PO', async ($, on) => {
   expect((await check($, 'Write', { file_path: '/h/loja/front/src/a.js', content: 'x' })).decision).toBe('allow')
   expect((await check($, 'Bash', { command: 'git commit -m x' })).decision).toBe('allow')
 })
+
+test('travas PO: downgrade e assinado não passam por Edit, caminho torto nem Bash', async ($, on) => {
+  const cfgPath = '/h/system-design/devflow.json'
+  machine(on, { cwd: '/h/loja/front', text: PO_CFG, files: { '/h/docs/po/loja/assinado.md': 'Status: assinado\n', [cfgPath]: PO_CFG } })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  const d = async (tool: string, input: object) => (await check($, tool, input)).decision
+  const noMode = JSON.stringify({ version: 1, projects: [] })
+  expect(await d('Write', { file_path: cfgPath, content: noMode })).toBe('ask')
+  expect(await d('Write', { file_path: cfgPath, content: PO_CFG })).toBe('allow')
+  expect(await d('Edit', { file_path: cfgPath, old_string: 'po"', new_string: 'dev"' })).toBe('ask')
+  expect(await d('Edit', { file_path: cfgPath, old_string: '"mode":"po",', new_string: '' })).toBe('ask')
+  expect(await d('Write', { file_path: '/h/system-design/./devflow.json', content: noMode })).toBe('ask')
+  expect(await d('Write', { file_path: '/h/docs//po/loja/assinado.md', content: 'x' })).toBe('ask')
+  expect(await d('Bash', { command: "sed -i s/po/dev/ ~/system-design/devflow.json" })).toBe('ask')
+  expect(await d('Bash', { command: "echo '{}' > ~/system-design/devflow.json" })).toBe('ask')
+  expect(await d('Bash', { command: 'sed -i s/a/b/ /h/docs/po/loja/assinado.md' })).toBe('ask')
+  expect(await d('Bash', { command: 'pandoc /h/docs/po/loja/assinado.md -o /h/docs/po/loja/assinado.docx' })).toBe('ask')
+  expect(await d('Bash', { command: 'pandoc /h/docs/po/loja/novo.md --output=/h/docs/po/loja/novo.docx' })).toBe('allow')
+})

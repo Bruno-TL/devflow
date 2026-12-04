@@ -184,3 +184,38 @@ export function poMcp(tool: string): Verdict {
 
 export const isSigned = (text: string) => /^Status:\s*assinado\b/mi.test(text)
 export const downgrade = (content: string) => /"mode"\s*:\s*"(dev|qa)"/.test(content)
+
+export const normalize = (path: string, home: string) => resolve(path, home, home)
+
+// Alvos de escrita de um comando Bash (caminhos absolutos): redirecionamentos, tee, sed/perl -i, cp/mv/install, pandoc -o.
+export function bashTargets(cmd: string, cwd: string, home: string): string[] {
+  const res: string[] = []
+  let dir = cwd
+  for (const { words, out } of parse(cmd)) {
+    if (words[0] === 'cd') dir = resolve(words[1] ?? home, dir, home)
+    const w = [...words]
+    while (w.length && (/^\w+=/.test(w[0]) || /^(sudo|command|exec|nohup|time|env)$/.test(w[0]))) w.shift()
+    const [c, ...a] = w
+    const r = (x: string) => res.push(resolve(x, dir, home))
+    out.forEach(r)
+    if (!c) continue
+    const args = a.filter(x => !opt(x))
+    if (/^(ba|z|da)?sh$/.test(c)) {
+      const i = a.indexOf('-c')
+      if (i >= 0 && a[i + 1]) res.push(...bashTargets(a[i + 1], dir, home))
+    } else if (c === 'tee') args.forEach(r)
+    else if (c === 'sed' && a.some(x => /^(-[nEsrz]*i|--in-place)/.test(x))) (a.some(x => /^(-e|-f|--expression|--file)/.test(x)) ? args : args.slice(1)).forEach(r)
+    else if (c === 'perl' && a.some(x => /^-[pnalw]*i/.test(x))) {
+      const e = a.findIndex(x => x === '-e')
+      args.filter((_, i) => a[e + 1] !== args[i]).forEach(r)
+    } else if (/^(cp|install)$/.test(c) && args.length) r(args[args.length - 1])
+    else if (c === 'mv' || c === 'touch' || c === 'truncate') args.forEach(r)
+    else if (c === 'pandoc') {
+      a.forEach((x, i) => {
+        if (/^(-o|--output)$/.test(x) && a[i + 1]) r(a[i + 1])
+        else if (x.startsWith('--output=')) r(x.slice(9))
+      })
+    }
+  }
+  return res
+}

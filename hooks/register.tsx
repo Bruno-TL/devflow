@@ -4,7 +4,7 @@ import type { EngineInterface, Register, RenderChildren, Timer, SessionContextUs
 import type { Flow, Limit, Meter, Modes, Role } from '../types'
 import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
 import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, resolveProjects, type Config, type Mode } from './projects'
-import { downgrade, isSigned, poBash, poMcp, poWrite } from './po-guards'
+import { bashTargets, isSigned, normalize, poBash, poMcp, poWrite } from './po-guards'
 import { MODE_LABEL, modeRows, rowText } from './modes'
 
 const PANE = 'devflow'
@@ -81,6 +81,16 @@ async function readText($: EngineInterface, path: string): Promise<string | null
     const r = await $.process.run(['cat', path]).catch(() => null)
     return r && r.exitCode === 0 ? r.stdout : null
   }
+}
+
+const SIGNED_REASON = 'devflow (PO): documento assinado pelo cliente. Confirme a alteração.'
+const LEAVE_REASON = 'devflow (PO): sair do modo PO desliga as travas do PO. Confirme.'
+
+// p já normalizado: documento em ~/docs/po cujo .md (o próprio ou o irmão do .docx) está assinado.
+async function signedDoc($: EngineInterface, p: string, home: string): Promise<boolean> {
+  if (!p.startsWith(`${home}/docs/po/`)) return false
+  const text = await readText($, p.replace(/\.docx$/, '.md'))
+  return text !== null && isSigned(text)
 }
 
 async function loadConfig($: EngineInterface, home: string): Promise<{ cfg: Config | null; invalid: boolean }> {
@@ -434,6 +444,12 @@ export const register: Register = on => {
         const v = poBash(cmd, (await $.session.cwd()) ?? '', home, (await read($, role)).paths)
         if (v) return v
       }
+      if (po) {
+        for (const t of bashTargets(cmd, (await $.session.cwd()) ?? '', home)) {
+          if (t === `${home}/system-design/devflow.json`) return { decision: 'ask', reason: LEAVE_REASON }
+          if (await signedDoc($, t, home)) return { decision: 'ask', reason: SIGNED_REASON }
+        }
+      }
       if (isDelete(cmd)) return { decision: 'ask', reason: `devflow: comando apaga algo. Confirme: ${cmd.slice(0, 200)}` }
       if (tokenIn(cmd)) return { decision: 'deny', reason: literalReason('comando') }
       const secret = readsSecret(cmd)
@@ -445,12 +461,17 @@ export const register: Register = on => {
     if (po && path && writes) {
       const v = poWrite(path, home)
       if (v) return v
-      if (path.startsWith(`${home}/docs/po/`)) {
-        const text = await readText($, path.replace(/\.docx$/, '.md'))
-        if (text !== null && isSigned(text)) return { decision: 'ask', reason: 'devflow (PO): documento assinado pelo cliente. Confirme a alteração.' }
-      }
-      if (path === `${home}/system-design/devflow.json` && downgrade(String(input.content ?? input.new_string ?? ''))) {
-        return { decision: 'ask', reason: 'devflow (PO): sair do modo PO desliga as travas do PO. Confirme.' }
+      const p = normalize(path, home)
+      if (await signedDoc($, p, home)) return { decision: 'ask', reason: SIGNED_REASON }
+      if (p === `${home}/system-design/devflow.json`) {
+        let after: string | null = String(input.content ?? '')
+        if (e.tool === 'Edit') {
+          const cur = await readText($, p)
+          const o = String(input.old_string ?? '')
+          const n = String(input.new_string ?? '')
+          after = cur === null || !o ? cur : input.replace_all ? cur.split(o).join(n) : cur.replace(o, () => n)
+        }
+        if (after !== null && parseConfig(after)?.mode !== 'po') return { decision: 'ask', reason: LEAVE_REASON }
       }
     }
     if (po && e.tool.startsWith('mcp__')) {

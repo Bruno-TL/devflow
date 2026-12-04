@@ -5,7 +5,7 @@ import type { Flow, Limit, Meter, Modes, Role } from '../types'
 import { isSecretFile, readsSecret, secretLiteral, tokenIn } from './secrets'
 import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, qaTargets, resolveProjects, type Config, type Mode } from './projects'
 import { bashTargets, isSigned, normalize, poBash, poMcp, poWrite } from './po-guards'
-import { hitsProd, qaBash, qaMcp, qaTool, qaWrite } from './qa-guards'
+import { hitsProd, isTestRun, qaBash, qaMcp, qaTool, qaWrite } from './qa-guards'
 import { MODE_LABEL, modeRows, rowText } from './modes'
 
 const PANE = 'devflow'
@@ -241,8 +241,9 @@ const FINISH_CMD = /\bgit\s+push\b|\bgh\s+pr\s+create\b/
 const REVIEW_AGENT = /review|revis/i
 
 const PANDOC_CMD = /\bpandoc\b/
-const QA_RUN = /\b(cypress\s+(run|open)|newman\s+run)\b/
-const QA_DELIVER = /^mcp__.*(uploadAttachment|addComment|add_comment|attachment)/i
+// Envio (upload de anexo, comentário); leitura/download de anexo não conta.
+const QA_DELIVER = /^mcp__.+__(\w*upload|add)/i
+const QA_DOC = /\/docs\/qa\/.+\.md$/
 const JIRA_CREATE = /^mcp__.*(atlassian.*create.*issue|createJiraIssue|jira_create_issue)/i
 
 function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>): [string, string] | null {
@@ -253,9 +254,14 @@ function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>
   }
   if (mode === 'qa') {
     const cmd = String(e.command ?? '')
-    if (e.tool === 'Bash' && QA_RUN.test(cmd)) return ['execucao', 'testes']
+    const file = String(e.file_path ?? '')
+    if ((e.tool === 'Write' || e.tool === 'Edit') && QA_DOC.test(file)) {
+      if (/Status:\s*ciclo 1 aprovado/.test(String(e.content ?? e.new_string ?? ''))) return ['documento', 'aprovado']
+      if (e.tool === 'Write' && file.endsWith('-ciclo1.md')) return ['plano', 'documento']
+    }
+    if (e.tool.startsWith(CHROME) || (e.tool === 'Bash' && isTestRun(cmd))) return ['execucao', 'testes']
     if (e.tool === 'Bash' && PANDOC_CMD.test(cmd)) return ['entrega', 'pandoc']
-    if (QA_DELIVER.test(e.tool)) return ['entrega', 'comentário']
+    if (QA_DELIVER.test(e.tool)) return ['entrega', 'envio']
     return null
   }
   if (e.tool === 'Bash') {
@@ -515,7 +521,7 @@ export const register: Register = on => {
     if (path && KEY_PATH.test(path)) return { decision: 'deny', reason: sshReason('~/.ssh') ?? 'bloqueado' }
     const writes = e.tool === 'Write' || e.tool === 'Edit' || e.tool === 'NotebookEdit'
     if (guarded && path && writes) {
-      const v = qa ? qaWrite(path, home, rl.qa) : poWrite(path, home)
+      const v = qa ? qaWrite(path, home, rl.qa, String(input.content ?? input.new_string ?? input.new_source ?? '')) : poWrite(path, home)
       if (v) return v
       const p = normalize(path, home)
       if (await signedDoc($, p, home)) return { decision: 'ask', reason: SIGNED_REASON }

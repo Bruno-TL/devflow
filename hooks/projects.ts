@@ -43,7 +43,7 @@ export function qaTargets(cfg: Config | null): QaTargets {
   const out: QaTargets = { prodHosts: [], safeHosts: [], testRoots: [] }
   const q = cfg?.qa
   for (const e of Object.values(q?.envs ?? {})) {
-    if (e.production) out.prodHosts.push(hostOf(e.production))
+    if (e.production) out.prodHosts.push(hostOf(e.production).replace(/^www\./, '')) // hitsProd já aceita www. opcional
     for (const k of ['staging', 'homolog'] as const) if (e[k]) out.safeHosts.push(hostOf(e[k]!))
   }
   for (const r of [...Object.values(q?.cypress ?? {}), ...Object.values(q?.postman ?? {})]) out.testRoots.push(r.replace(/\/+$/, ''))

@@ -84,4 +84,6 @@ test('qaTargets', async () => {
     cypress: { x: '/h/x/cypress/' }, postman: { x: '/h/pm' } } }))
   expect(qaTargets(cfg)).toEqual({ prodHosts: ['loja.com'], safeHosts: ['staging.loja.com', 'homolog.loja.com'], testRoots: ['/h/x/cypress', '/h/pm'] })
   expect(qaTargets(null)).toEqual({ prodHosts: [], safeHosts: [], testRoots: [] })
+  const www = parseConfig(JSON.stringify({ version: 1, projects: [], qa: { envs: { x: { production: 'https://WWW.loja.com.br', staging: 'https://www.staging.loja.com.br' } } } }))
+  expect(qaTargets(www)).toEqual({ prodHosts: ['loja.com.br'], safeHosts: ['www.staging.loja.com.br'], testRoots: [] })
 })

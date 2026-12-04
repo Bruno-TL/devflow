@@ -1,5 +1,5 @@
 // Travas do modo QA (puro, sem engine nem I/O): QA nunca toca banco nem Production e só escreve em docs/qa e pastas de teste.
-import { poBash, poMcp, poWrite, type Verdict } from './po-guards'
+import { normalize, poBash, poMcp, poWrite, type Verdict } from './po-guards'
 import type { QaTargets } from './projects'
 
 const deny = (what: string): Verdict => ({ decision: 'deny', reason: `devflow (QA): ${what} bloqueado no modo QA.` })
@@ -23,12 +23,18 @@ const DB = [
   /\bmagento\s+(db:\S+|setup:(db\S*|upgrade|install))(?=$|[\s;&|)`'"])/,
 ]
 
+// npm test/t e afins também rodam Cypress/newman quando o script test aponta para eles.
+const SCRIPT = /\b(npm|pnpm|yarn|bun)\s+((run(-script)?\s+)?\S*(cy|e2e|newman)|(run\s+)?(test|t)(?=$|[\s;&|)`'"]))/i
+const isNewman = (cmd: string) => /\bnewman\s+run\b/.test(cmd) || (SCRIPT.test(cmd) && /newman/i.test(cmd))
+
+// Execução de Cypress/newman (direta ou por script): mesma detecção da trava e do painel.
+export const isTestRun = (cmd: string) => SCRIPT.test(cmd) || isNewman(cmd) || /\bcypress(@\S+)?\s+(run|open)\b/.test(cmd)
+
 export function qaBash(cmd: string, cwd: string, home: string, paths: string[], t: QaTargets): Verdict {
   if (hitsProd(cmd, t.prodHosts)) return deny('comando contra host de Production')
   if (DB.some(r => r.test(cmd))) return deny('acesso a banco de dados')
-  const script = /\b(npm|pnpm|yarn)\s+(run(-script)?\s+)?\S*(cy|e2e|newman)/i.test(cmd)
-  const newman = /\bnewman\s+run\b/.test(cmd) || (script && /newman/i.test(cmd))
-  if (newman || script || /\bcypress(@\S+)?\s+(run|open)\b/.test(cmd)) {
+  const newman = isNewman(cmd)
+  if (isTestRun(cmd)) {
     // shortcut: lista de hosts global, não por projeto; upgrade se um projeto do QA ficar sem production
     const safe =
       hasHosts(t.prodHosts) &&
@@ -38,8 +44,14 @@ export function qaBash(cmd: string, cwd: string, home: string, paths: string[], 
   return relabel(poBash(cmd, cwd, home, paths, t.testRoots))
 }
 
-export function qaWrite(path: string, home: string, t: QaTargets): Verdict {
-  return relabel(poWrite(path, home, [`${home}/docs/qa`, ...t.testRoots]))
+// content: texto novo (content/new_string/new_source). URL de Production em pasta de teste faria o Cypress/Postman bater em Production;
+// em ~/docs/qa é livre (o documento traz o roteiro de Production).
+export function qaWrite(path: string, home: string, t: QaTargets, content = ''): Verdict {
+  const v = relabel(poWrite(path, home, [`${home}/docs/qa`, ...t.testRoots]))
+  if (v || !hitsProd(content, t.prodHosts)) return v
+  const p = normalize(path, home)
+  const test = t.testRoots.some(r => r && (p + '/').startsWith(normalize(r, home) + '/'))
+  return test ? deny('URL de Production em arquivo de teste') : null
 }
 
 // Web (WebFetch/Chrome) e qualquer MCP com URL de Production no input; Atlassian/Jira/Confluence só levam texto (roteiro de Production no documento).
@@ -56,6 +68,6 @@ const DB_ACTION = /(^|_)(db|sql)(_|$)|execute_?sql|run_?query|query$|_tables?$|m
 export function qaMcp(tool: string): Verdict {
   const [server = '', action = ''] = tool.replace(/^mcp__/, '').split('__')
   if (server === 'computer-use') return deny('computer-use')
-  if (DB_NAME.test(server) || DB_NAME.test(action) || DB_ACTION.test(action)) return deny(`${tool} (banco de dados)`)
+  if (DB_NAME.test(server) || /sql/i.test(server) || DB_NAME.test(action) || DB_ACTION.test(action)) return deny(`${tool} (banco de dados)`)
   return relabel(poMcp(tool))
 }

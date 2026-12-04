@@ -397,6 +397,14 @@ test('travas QA ligadas', async ($, on) => {
   expect(await d('Write', { file_path: '/h/system-design/devflow.json', content: '{"version":1,"projects":[],"mode":"dev"}' })).toBe('ask')
   expect(await d('Write', { file_path: '/h/system-design/devflow.json', content: QA_CFG })).toBe('allow')
   expect(await d('Bash', { command: "sed -i s/qa/dev/ ~/system-design/devflow.json" })).toBe('ask')
+  expect(await d('Write', { file_path: '/h/loja/front/cypress/e2e/a.cy.js', content: "cy.visit('https://loja.com/x')" })).toBe('deny')
+  expect(await d('Edit', { file_path: '/h/loja/front/cypress/e2e/a.cy.js', old_string: 'a', new_string: 'https://loja.com' })).toBe('deny')
+  expect(await d('Write', { file_path: '/h/loja/front/cypress/e2e/a.cy.js', content: "cy.visit('/x')" })).toBe('allow')
+  expect(await d('Write', { file_path: '/h/docs/qa/loja/a.md', content: 'Roteiro de Production: https://loja.com' })).toBe('allow')
+  expect(await d('Bash', { command: 'pandoc /h/docs/qa/loja/a.md -o /h/docs/qa/loja/a.docx' })).toBe('allow')
+  expect(await d('mcp__atlassian__addCommentToJiraIssue', { body: 'x' })).toBe('ask')
+  expect(await d('mcp__atlassian__uploadAttachmentToJiraIssue', { file: '/h/docs/qa/loja/a.docx' })).toBe('allow')
+  expect(await d('Bash', { command: 'npm test' })).toBe('ask')
 })
 
 test('QA sem setup: alvos desconhecidos pedem confirmação', async ($, on) => {
@@ -454,6 +462,39 @@ test('modo QA redireciona devflow e atividade move o painel', async ($, on) => {
   expect(await stageLine($)).toContain('6')
   await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: producao NFL-1' })
   expect(await stageLine($)).toContain('7')
+})
+
+test('QA: atividade acende plano, execução, documento e entrega; leitura de anexo não entrega', async ($, on) => {
+  machine(on, { cwd: '/h', text: QA_CFG })
+  on('tool.check', () => ({ decision: 'allow' }))
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  const doc = '/h/docs/qa/loja/2026-12-04-NFL-1-ciclo1.md'
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  await $.tool.call({ tool: 'mcp__atlassian__getJiraIssueAttachment' } as any)
+  expect(await stageLine($)).toContain('1')
+  await $.tool.call({ tool: 'Write', file_path: '/h/docs/qa/loja/notas.md', content: 'x' } as any)
+  expect(await stageLine($)).toContain('1')
+  await $.tool.call({ tool: 'Write', file_path: doc, content: '- Status: ciclo 1 em andamento' } as any)
+  expect(await stageLine($)).toContain('2')
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__navigate', url: 'https://staging.loja.com' } as any)
+  expect(await stageLine($)).toContain('3')
+  await $.tool.call({ tool: 'Edit', file_path: doc, old_string: 'Status: ciclo 1 em andamento', new_string: 'Status: ciclo 1 aprovado' } as any)
+  expect(await stageLine($)).toContain('5')
+  await $.tool.call({ tool: 'mcp__atlassian__getJiraIssueAttachment' } as any)
+  await $.tool.call({ tool: 'mcp__atlassian__downloadAttachment' } as any)
+  expect(await stageLine($)).toContain('5')
+  expect(await stageLine($)).toContain('5')
+  await $.tool.call({ tool: 'mcp__atlassian__uploadAttachmentToJiraIssue' } as any)
+  expect(await stageLine($)).toContain('6')
+})
+
+test('QA: npm test acende execução', async ($, on) => {
+  machine(on, { cwd: '/h', text: QA_CFG })
+  on('tool.check', () => ({ decision: 'allow' }))
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.skill.prompt({ skill: 'devflow:qa', text: 'Atividade: NFL-1' })
+  await $.tool.call({ tool: 'Bash', command: 'npm test -- --config baseUrl=https://staging.loja.com' } as any)
+  expect(await stageLine($)).toContain('3')
 })
 
 test('frase do fluxo de testes', async ($, on) => {

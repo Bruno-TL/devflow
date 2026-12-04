@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-import { hitsProd, qaBash, qaMcp, qaTool, qaWrite } from '../hooks/qa-guards'
+import { hitsProd, isTestRun, qaBash, qaMcp, qaTool, qaWrite } from '../hooks/qa-guards'
+import { parseConfig, qaTargets } from '../hooks/projects'
 
 const T = { prodHosts: ['loja.com'], safeHosts: ['staging.loja.com', 'homolog.loja.com'], testRoots: ['/h/loja/front/cypress'] }
 const NONE = { prodHosts: [], safeHosts: [], testRoots: [] }
@@ -44,6 +45,19 @@ test('qaBash Cypress/newman', () => {
   expect(D('npm run newman:api -- -e envs/homolog.json')).toBeUndefined()
   expect(D('npm run cy:run -- --config baseUrl=https://staging.loja.com', NONE, '/h/loja/front/cypress')).toBe('ask')
   expect(D('npm run build', T, '/h/loja/front/cypress')).toBeUndefined()
+  for (const c of ['npm test', 'npm t', 'npm run test', 'yarn test', 'pnpm test', 'bun test', 'cd /h/loja/front && npm test'])
+    expect(D(c, T, '/h/loja/front')).toBe('ask')
+  expect(D('npm test -- --config baseUrl=https://staging.loja.com', T, '/h/loja/front')).toBeUndefined()
+  expect(D('npm test -- --config baseUrl=https://staging.loja.com', NONE, '/h/loja/front')).toBe('ask')
+  for (const c of ['npm run testing', 'npm run lint', 'npm tests']) expect(isTestRun(c)).toBe(false)
+  for (const c of ['npx cypress run', 'npx newman run c.json', 'npm run cy:run', 'npm t']) expect(isTestRun(c)).toBe(true)
+})
+
+test('Production com www: host sem www pega as duas formas', () => {
+  const t = qaTargets(parseConfig(JSON.stringify({ version: 1, projects: [], qa: { envs: { x: { production: 'https://www.loja.com.br' } } } })))
+  expect(t.prodHosts).toEqual(['loja.com.br'])
+  for (const s of ['https://loja.com.br/x', 'https://www.loja.com.br/x']) expect(hitsProd(s, t.prodHosts)).toBe(true)
+  expect(qaBash('curl https://loja.com.br', '/h', '/h', [], t)?.decision).toBe('deny')
 })
 
 test('qaBash código e dependências', () => {
@@ -62,6 +76,11 @@ test('qaWrite', () => {
   for (const no of ['/h/loja/front/src/a.js', '/h/system-design/loja/docs/README.md', '/h/loja/front/cypress/../src/a.js'])
     expect(qaWrite(no, '/h', T)?.decision).toBe('deny')
   expect(qaWrite('/h/loja/front/a.js', '/h', { ...T, testRoots: [''] })?.decision).toBe('deny')
+  // URL de Production em arquivo de teste: deny; no documento do QA (roteiro de Production) é livre
+  expect(qaWrite('/h/loja/front/cypress/e2e/a.cy.js', '/h', T, "cy.visit('https://loja.com/orcamento')")?.decision).toBe('deny')
+  expect(qaWrite('/h/loja/front/cypress/e2e/a.cy.js', '/h', T, "cy.visit('https://www.loja.com')")?.reason.startsWith('devflow (QA): ')).toBe(true)
+  expect(qaWrite('/h/loja/front/cypress/e2e/a.cy.js', '/h', T, "cy.visit('/orcamento')")).toBeNull()
+  expect(qaWrite('/h/docs/qa/loja/x.md', '/h', T, 'Roteiro: https://loja.com')).toBeNull()
 })
 
 test('qaTool e qaMcp', () => {
@@ -82,6 +101,9 @@ test('qaTool e qaMcp', () => {
     expect(qaMcp(t)?.decision).toBe('deny')
   for (const t of ['mcp__computer-use__left_click', 'mcp__MCP_DOCKER__mysql_query', 'mcp__postgres__query', 'mcp__x__execute_sql', 'mcp__redis__get'])
     expect(qaMcp(t)?.decision).toBe('deny')
+  for (const t of ['mcp__mssql__run', 'mcp__cloudsql__x', 'mcp__MySQL_prod__list']) expect(qaMcp(t)?.decision).toBe('deny')
+  for (const t of ['mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c__read', 'mcp__graphql__run', 'mcp__claude-in-chrome__navigate'])
+    expect(qaMcp(t)).toBeNull()
   expect(qaMcp('mcp__atlassian__editJiraIssue')?.decision).toBe('ask')
   expect(qaMcp('mcp__atlassian__createJiraIssue')).toBeNull()
   expect(qaMcp('mcp__atlassian__searchJiraIssuesUsingJql')).toBeNull()

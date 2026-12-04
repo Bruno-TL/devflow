@@ -11,13 +11,21 @@ test('hitsProd', () => {
   for (const s of ['https://staging.loja.com/x', 'https://loja.com.br', 'minhaloja.com', 'api-loja.com'])
     expect(hitsProd(s, T.prodHosts)).toBe(false)
   expect(hitsProd('curl https://x.com', [''])).toBe(false)
+  for (const s of ['curl https://loja.com?x=1', 'baseUrl=https://loja.com,video=false', 'curl https://loja.com>o.html',
+    'curl https://loja.com;echo', 'https://loja.com#/a', 'https://loja.com&x', JSON.stringify({ text: 'loja.com\n' }), 'https://www.loja.com/x'])
+    expect(hitsProd(s, T.prodHosts)).toBe(true)
+  for (const s of ['https://loja.com-x.io', 'https://www.staging.loja.com', 'https://loja.com.br?x'])
+    expect(hitsProd(s, T.prodHosts)).toBe(false)
 })
 
 test('qaBash Production e banco', () => {
   for (const c of ['curl https://loja.com/api', 'npx cypress run --config baseUrl=https://loja.com']) expect(D(c)).toBe('deny')
   for (const c of ['mysql -h staging -e "select 1"', 'docker compose exec db mysql -uroot', "bash -c 'psql -c \"select 1\"'",
     'mongosh x', 'redis-cli get k', 'sqlite3 a.db', 'mysqldump x', 'php artisan tinker', 'php artisan db:seed',
-    'php artisan migrate', 'bin/magento setup:upgrade', 'bin/magento db:status'])
+    'php artisan migrate', 'bin/magento setup:upgrade', 'bin/magento db:status',
+    'n98-magerun2 db:query "select 1"', 'magerun2 db:dump', 'mysqladmin status', 'mysqlimport x', 'mongodump', 'mongorestore x',
+    'mongoexport x', 'mongoimport x', 'pg_restore x', 'pg_dumpall', 'mycli x', 'pgcli x', 'mysql<dump.sql', 'mysqldump x>a.sql',
+    'npx cypress run --config baseUrl=https://loja.com,video=false', 'curl https://www.loja.com/x'])
     expect(D(c)).toBe('deny')
   expect(qaBash('mysql x', '/h', '/h', [], T)?.reason.startsWith('devflow (QA): ')).toBe(true)
 })
@@ -29,6 +37,13 @@ test('qaBash Cypress/newman', () => {
   expect(D('npx cypress run', T, '/h/loja/front/cypress')).toBe('ask')
   expect(D('npx newman run c.json')).toBe('ask')
   expect(D('npx cypress run --config baseUrl=https://staging.loja.com', NONE)).toBe('ask')
+  for (const c of ['npm run cy:run', 'yarn test:e2e', 'pnpm run e2e', 'npx cypress@13 run', 'npm run newman:api'])
+    expect(D(c, T, '/h/loja/front/cypress')).toBe('ask')
+  expect(D('npm run cy:run -- --config baseUrl=https://staging.loja.com', T, '/h/loja/front/cypress')).toBeUndefined()
+  expect(D('npx cypress@13 run --config baseUrl=https://homolog.loja.com', T, '/h/loja/front/cypress')).toBeUndefined()
+  expect(D('npm run newman:api -- -e envs/homolog.json')).toBeUndefined()
+  expect(D('npm run cy:run -- --config baseUrl=https://staging.loja.com', NONE, '/h/loja/front/cypress')).toBe('ask')
+  expect(D('npm run build', T, '/h/loja/front/cypress')).toBeUndefined()
 })
 
 test('qaBash código e dependências', () => {
@@ -55,6 +70,11 @@ test('qaTool e qaMcp', () => {
   expect(qaTool('mcp__claude-in-chrome__navigate', { url: 'https://staging.loja.com' }, T)).toBeNull()
   expect(qaTool('WebFetch', { url: 'https://staging.loja.com' }, NONE)?.decision).toBe('ask')
   expect(qaTool('Read', { file_path: '/h/docs/qa/a.md' }, T)).toBeNull()
+  expect(qaTool('mcp__claude-in-chrome__navigate', { url: 'https://loja.com#/a' }, T)?.decision).toBe('deny')
+  expect(qaTool('mcp__claude-in-chrome__navigate', { url: 'https://loja.com?x=1' }, T)?.decision).toBe('deny')
+  expect(qaTool('mcp__claude-in-chrome__computer', { action: 'type', text: 'loja.com\n' }, T)?.decision).toBe('deny')
+  for (const t of ['mcp__supabase__list_tables', 'mcp__neon__run_sql', 'mcp__abc123__apply_migration', 'mcp__x__describe_table'])
+    expect(qaMcp(t)?.decision).toBe('deny')
   for (const t of ['mcp__computer-use__left_click', 'mcp__MCP_DOCKER__mysql_query', 'mcp__postgres__query', 'mcp__x__execute_sql', 'mcp__redis__get'])
     expect(qaMcp(t)?.decision).toBe('deny')
   expect(qaMcp('mcp__atlassian__editJiraIssue')?.decision).toBe('ask')

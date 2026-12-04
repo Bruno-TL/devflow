@@ -324,6 +324,18 @@ test('gravar devflow.json relê o modo', async ($, on) => {
   await ui.unmount()
 })
 
+test('gravar devflow.json pelo Bash relê o modo', async ($, on) => {
+  const env: any = { cwd: '/h', text: JSON.stringify(CFG) }
+  machine(on, env)
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })
+  env.text = PO_CFG
+  await $.tool.call({ tool: 'Bash', command: 'sed -i s/dev/po/ ~/system-design/devflow.json' } as any)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^Modo atual: PO$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
 test('frase do fluxo de documentação', async ($, on) => {
   mock.clock(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))

@@ -484,7 +484,9 @@ export const register: Register = on => {
     const hit = failed ? null : activityStage(mode, e as never)
     if (hit) await advance($, mode, hit[0], hit[1])
     const written = String((e as { file_path?: unknown }).file_path ?? '')
-    if (!failed && (e.tool === 'Write' || e.tool === 'Edit') && written.endsWith('/system-design/devflow.json')) await loadRole($)
+    const cmd = String((e as { command?: unknown }).command ?? '')
+    // Bash também grava a config (sed, echo >); reler a mais é barato
+    if (!failed && ((e.tool === 'Write' || e.tool === 'Edit') ? written.endsWith('/system-design/devflow.json') : e.tool === 'Bash' && cmd.includes('devflow.json'))) await loadRole($)
     if (!failed && mode === 'qa' && TAB_URL.has(e.tool)) {
       const { prodHosts } = (await read($, role)).qa
       await update($, prodTab, () => hitsProd(JSON.stringify(r), prodHosts))

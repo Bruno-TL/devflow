@@ -2,10 +2,19 @@
 
 export type Project = { name: string; path: string; stack?: string; claudeMd?: boolean }
 export type Link = { from: string; to: string; via: 'docker' | 'url' | 'ngrok' | 'outro'; detail: string }
-export type Config = { version: 1; projects: Project[]; links: Link[] }
+export type Mode = 'dev' | 'po' | 'qa'
+export type Env = 'production' | 'staging' | 'homolog'
+export type PoConfig = {
+  systemDesignRepo?: string
+  jira?: Record<string, { site: string; project: string }>
+  branches?: Record<string, Partial<Record<Env, string>>>
+}
+export type Config = { version: 1; projects: Project[]; links: Link[]; mode: Mode; configured: Mode[]; po?: PoConfig }
 export type Resolution = { kind: 'active'; projects: Project[] } | { kind: 'home' } | { kind: 'none' }
 
 const VIAS = new Set(['docker', 'url', 'ngrok', 'outro'])
+const MODES = new Set(['dev', 'po', 'qa'])
+const isObj = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
 const isStr = (v: unknown): v is string => typeof v === 'string'
 
 export function parseConfig(text: string): Config | null {
@@ -31,7 +40,13 @@ export function parseConfig(text: string): Config | null {
   for (const l of links) {
     if (!l || !isStr(l.from) || !isStr(l.to) || !isStr(l.detail) || !VIAS.has(l.via)) return null
   }
-  return { version: 1, projects, links }
+  const mode = raw.mode ?? 'dev'
+  if (!MODES.has(mode)) return null
+  if (raw.po !== undefined && (!isObj(raw.po) || (raw.po.systemDesignRepo !== undefined && !isStr(raw.po.systemDesignRepo)) ||
+    (raw.po.jira !== undefined && !isObj(raw.po.jira)) || (raw.po.branches !== undefined && !isObj(raw.po.branches)))) return null
+  const configured = raw.configured ?? (projects.length > 0 && !raw.po ? ['dev'] : [])
+  if (!Array.isArray(configured) || !configured.every(m => MODES.has(m))) return null
+  return { version: 1, projects, links, mode, configured, ...(raw.po ? { po: raw.po } : {}) }
 }
 
 const inside = (dir: string, path: string) => dir === path || dir.startsWith(path + '/')

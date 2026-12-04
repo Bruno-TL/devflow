@@ -52,3 +52,16 @@ test('paneLabel', async () => {
   expect(paneLabel({ kind: 'home' })).toBe('Projetos: a escolher')
   expect(paneLabel({ kind: 'none' })).toBe('Projeto: não registrado')
 })
+
+test('parseConfig modo e po', async () => {
+  const base = { version: 1, projects: [{ name: 'x', path: '/x' }] }
+  expect(parseConfig(JSON.stringify(base))!.mode).toBe('dev')
+  expect(parseConfig(JSON.stringify(base))!.configured).toEqual(['dev'])
+  expect(parseConfig('{"version":1,"projects":[]}')!.configured).toEqual([])
+  const po = { ...base, mode: 'po', configured: ['dev', 'po'], po: { systemDesignRepo: 'git@github.com:e/sd.git', branches: { x: { production: 'main' } } } }
+  const p = parseConfig(JSON.stringify(po))!
+  expect(p.mode).toBe('po'); expect(p.configured).toEqual(['dev', 'po']); expect(p.po?.branches?.x?.production).toBe('main')
+  expect(parseConfig(JSON.stringify({ ...base, po: {} }))!.configured).toEqual([])
+  for (const bad of [{ ...base, mode: 'pm' }, { ...base, configured: ['xx'] }, { ...base, configured: 'dev' }, { ...base, po: 'x' }, { ...base, po: { systemDesignRepo: 1 } }])
+    expect(parseConfig(JSON.stringify(bad))).toBeNull()
+})

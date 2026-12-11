@@ -51,7 +51,7 @@ const KEY = /password|passwd|pwd|secret|token|api_?key|access_?key|private_?key|
 const QUOTED = /(["']?)(?<![\w.-])([A-Za-z_][\w.-]{0,63})\1\s*(?:=>|:|=)\s*(["'])([^"'\n]*)\3/g
 // Estilo env/yaml, sem aspas: CHAVE=valor | chave: valor (linha inteira)
 const BARE = /^[ \t]*(?:export[ \t]+)?([A-Za-z_][\w.-]{0,63})[ \t]*[:=][ \t]*([^\s"'#]+)[ \t]*$/gm
-const PLACEHOLDER = /^(changeme|change_me|placeholder)$|^your[_-]|^x{3,}$|^\*+$/i
+const PLACEHOLDER = /^(changeme|change_me|placeholder)$|^\{\{\w+\}\}$|^your[_-]|^x{3,}$|^\*+$/i
 // Só letras, com separadores: regra de validação, cast, caminho de config, rótulo, nome de variável.
 const WORDS = /^[a-z]+(?:[_.:\/-]+[a-z]*)*$/i
 

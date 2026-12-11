@@ -46,6 +46,7 @@ test('secretLiteral deixa passar placeholder, env e testes', async () => {
     ["password: 'Senha obrigatória',", '/p/src/i18n.ts'],
     ['token = "${API_TOKEN}"', '/p/x.toml'],
     ["password: 'changeme'", '/p/x.yml'],
+    ['"password": "{{password}}"', '/home/u/docs/dev/p/x-code-review-dev.md'],
     ["'password' => '<sua-senha>'", '/p/x.php'],
     ["'password' => 'Senha@12345',", '/p/tests/Feature/LoginTest.php'],
     ["'password' => 'Senha@12345',", '/p/database/factories/UserFactory.php'],

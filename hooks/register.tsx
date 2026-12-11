@@ -33,6 +33,7 @@ const DEV_STAGES: Stage[] = [
     label: 'Code review',
     skills: ['requesting-code-review', 'receiving-code-review', 'ponytail-review', 'code-review'],
   },
+  { id: 'devreview', label: 'Code Review Dev', skills: [] },
   { id: 'security', label: 'Security', skills: ['security-review', 'security-audit'] },
   {
     id: 'finish',
@@ -244,6 +245,7 @@ const PANDOC_CMD = /\bpandoc\b/
 // Envio (upload de anexo, comentário); leitura/download de anexo não conta.
 const QA_DELIVER = /^mcp__.+__(\w*upload|add)/i
 const QA_DOC = /\/docs\/qa\/.+\.md$/
+const DEV_REVIEW_DOC = /\/docs\/dev\/.+-code-review-dev\.md$/
 const JIRA_CREATE = /^mcp__.*(atlassian.*create.*issue|createJiraIssue|jira_create_issue)/i
 
 function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>): [string, string] | null {
@@ -269,6 +271,7 @@ function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>
     if (FINISH_CMD.test(cmd)) return ['finish', FINISH_CMD.exec(cmd)![0]]
     if (TEST_CMD.test(cmd)) return ['tdd', 'testes']
   }
+  if ((e.tool === 'Write' || e.tool === 'Edit') && DEV_REVIEW_DOC.test(String(e.file_path ?? ''))) return ['devreview', 'documento']
   if (e.tool === 'Agent' && REVIEW_AGENT.test(`${e.description ?? ''} ${e.subagent_type ?? ''}`)) return ['review', 'subagente']
   return null
 }

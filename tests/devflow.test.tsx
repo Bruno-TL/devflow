@@ -146,8 +146,10 @@ test('atividade avança a fase só para frente, com fluxo ativo', async ($, on) 
   expect(await stage()).toContain('5')
   await bash('npm run test:unit') // não volta para TDD
   expect(await stage()).toContain('5')
+  await $.tool.call({ tool: 'Write', file_path: '/home/u/docs/dev/p/2026-12-11-x-code-review-dev.md', content: 'c' } as any)
+  expect(await stage()).toContain('6')
   await bash('git push -u origin feat && gh pr create --base homolog')
-  expect(await stage()).toContain('7')
+  expect(await stage()).toContain('8')
 })
 
 type Env = { cwd: string; exists?: boolean; text?: string | Error; git?: string; guides?: string[]; files?: Record<string, string> }

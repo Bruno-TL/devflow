@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { CFG } from './fixture'
+import { activityStage } from '../hooks/register'
 
 const PANE = {
   plugin: 'devflow',
@@ -92,6 +93,9 @@ test('trava de delete pergunta', async ($, on) => {
     'php artisan migrate:fresh',
   ]) expect((await check($, 'Bash', { command })).decision).toBe('ask')
   expect((await check($, 'mcp__MCP_DOCKER__delete', {})).decision).toBe('ask')
+  expect((await check($, 'mcp__abc-123__slack_send_message', { text: 'oi' })).decision).toBe('ask')
+  expect((await check($, 'mcp__gmail__send_email', { to: 'a@b.com' })).decision).toBe('ask')
+  expect((await check($, 'mcp__gmail__create_draft', { to: 'a@b.com' })).decision).toBe('allow')
   expect((await check($, 'Bash', { command: 'npm run format' })).decision).toBe('allow')
 })
 
@@ -318,6 +322,17 @@ test('atividade PO: createJiraIssue de conector UUID → Jira', async ($, on) =>
   expect(await stageLine($)).toContain('6')
 })
 
+test('atividade PO: criar item no Monday → Envio', async ($, on) => {
+  machine(on, { cwd: '/h', text: PO_CFG })
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.skill.prompt({ skill: 'devflow:po', text: 'X' })
+  await $.tool.call({ tool: 'mcp__e9101751-f301__create_item' } as any)
+  expect(await stageLine($)).toContain('6')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /Envio/ })).toBeTruthy()
+  await ui.unmount()
+})
+
 test('gravar devflow.json relê o modo', async ($, on) => {
   const env: any = { cwd: '/h', text: JSON.stringify(CFG) }
   machine(on, env)
@@ -504,6 +519,16 @@ test('QA: atividade acende plano, execução, documento e entrega; leitura de an
   expect(await stageLine($)).toContain('5')
   await $.tool.call({ tool: 'mcp__atlassian__uploadAttachmentToJiraIssue' } as any)
   expect(await stageLine($)).toContain('6')
+})
+
+test('envio aprovado (Slack, Gmail, update do Monday) move PO para Envio e QA para Entrega', () => {
+  for (const tool of ['mcp__abc-123__slack_send_message', 'mcp__gmail__send_email', 'mcp__e9101751__create_update']) {
+    expect(activityStage('po', { tool })?.[0]).toBe('jira')
+    expect(activityStage('qa', { tool }, 'documento')?.[0]).toBe('entrega')
+    expect(activityStage('qa', { tool }, 'execucao')).toBeNull()
+    expect(activityStage('dev', { tool })).toBeNull()
+  }
+  expect(activityStage('qa', { tool: 'mcp__gmail__create_draft' }, 'documento')).toBeNull()
 })
 
 test('QA: npm test acende execução', async ($, on) => {

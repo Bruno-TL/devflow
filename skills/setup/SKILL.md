@@ -1,7 +1,7 @@
 ---
 name: setup
-description: Configura o devflow nesta máquina — projetos, como se comunicam, CLAUDE.md, guias de system-design e plugins. Use em /devflow:setup, ou quando o usuário pedir para configurar o devflow, registrar um projeto ou atualizar os guias de um projeto.
-argument-hint: [po | qa | o que mudar]
+description: Configura o devflow nesta máquina — projetos, como se comunicam, CLAUDE.md, guias de system-design, plugins e conectores de envio (Jira, Monday, Slack, Gmail). Use em /devflow:setup, ou quando o usuário pedir para configurar o devflow, registrar um projeto ou atualizar os guias de um projeto.
+argument-hint: [po | qa | conectores | o que mudar]
 ---
 
 # Devflow setup
@@ -88,6 +88,10 @@ Pergunte para quais projetos gerar ou atualizar guias. Para cada um, leia o cód
 - **Guia que já existe:** leia, compare com o código atual e mostre a mudança proposta. **Só grave com aprovação.** Nunca sobrescreva sem perguntar.
 - **Projeto grande:** use subagentes `Explore` para achar exemplos, um projeto por vez.
 
+### Conectores
+
+Depois dos guias, ofereça a seção **Conectores** (mais abaixo): o Dev usa os conectores no "Como testar" e no aviso de PR. O Dev pode pular.
+
 ## 7. Gravar a config
 
 Monte `~/system-design/devflow.json` neste formato. Mostre o arquivo e grave depois da confirmação.
@@ -124,6 +128,7 @@ Regras do arquivo:
 - `mode` é `dev`, `po` ou `qa`. Ausente = `dev`. Preserve o valor que já existe. Ele só muda com `/devflow:mode` ou no fim do setup do PO (P7) ou do QA (Q9).
 - `configured` lista os modos cujo setup terminou nesta máquina. **No fim de qualquer caminho (Dev, PO ou QA), acrescente o modo sem duplicar** e preserve os que já estavam. Config antiga sem `configured` e sem `po`, com projetos, conta como `["dev"]`.
 - `po` só existe depois do setup do PO (campos `systemDesignRepo`, `jira` e `branches`, todos opcionais). Preserve o que já houver ao gravar pelo caminho Dev, e, ao gravar pelo caminho PO, siga o P7 (merge, sem perder projetos Dev nem `links`).
+- `connectors`, `destinations` e `contacts` (seção **Conectores**) são opcionais. Preserve-os ao gravar por qualquer caminho.
 - Cada `name` é kebab-case e único.
 - `path` é absoluto, sem `/` no fim.
 - `via` é `docker`, `url`, `ngrok` ou `outro`.
@@ -136,6 +141,26 @@ Regras do arquivo:
 Ao terminar, diga que a config vale a partir do próximo `/devflow:devflow`, porque o mod relê o arquivo sempre que o fluxo começa.
 
 O devflow funciona sem setup e em pastas que não estão registradas. Nesses casos ele só não tem os guias.
+
+## Conectores (todos os modos)
+
+Também roda sozinho com `/devflow:setup conectores`. Configura os destinos de envio (Jira, Monday, Slack, Gmail) usados pela skill `devflow:envio`. Uma pergunta por vez; o usuário pode pular qualquer conector.
+
+1. **Quais estão ativos:** procure pela ação (o servidor costuma ser UUID), primeiro nas tools já disponíveis na sessão e depois com ToolSearch nas adiadas (se existir): `jira issue`, `monday board item`, `slack send message`, `gmail send email profile`. Liste o que achou e o que falta. Para o que falta, explique: conectar em Claude → Configurações → Conectores (claude.ai) ou, no Jira, `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp` e login em `/mcp`.
+2. **Conta da empresa:** o e-mail ou a conta conectada no Claude pode não ser a da empresa. Para cada conector ativo, chame a tool de identidade (`atlassianUserInfo`/`getAccessibleAtlassianResources`, `get_user_context`, perfil do Slack, `get_profile` do Gmail), mostre a conta e pergunte se é a da empresa. Se não for, pare esse conector e explique como reconectar com a conta certa; não grave nada dele. Se for, guarde em `connectors`: `jira.site`, `monday.account`, `slack.workspace`, `gmail.account`.
+3. **Destinos padrão por projeto:** para cada projeto, pergunte o padrão de cada conector confirmado (liste com as tools quando der): `destinations[projeto].jira.project`, `.monday.board` (e `group`), `.slack.channel`, `.gmail.to` (lista de e-mails). É só sugestão: muda a cada envio.
+4. **Agenda de e-mails:** pergunte os e-mails que costumam receber as entregas (QA, PO, cliente) e grave em `contacts` como `{ "name", "email" }`, sem duplicar. Os envios depois só selecionam dessa lista; e-mail novo usado num envio é oferecido para entrar nela.
+5. Grave por **merge** no `devflow.json` (mostre e grave com confirmação), sem mexer em `mode`, `configured`, `projects`, `links`, `po` e `qa`.
+
+Formato:
+
+```json
+"connectors": { "jira": { "site": "empresa.atlassian.net" }, "monday": { "account": "empresa" }, "slack": { "workspace": "empresa" }, "gmail": { "account": "voce@empresa.com" } },
+"destinations": { "loja-backend": { "jira": { "project": "NFL" }, "monday": { "board": "1234567890" }, "slack": { "channel": "#loja-entregas" }, "gmail": { "to": ["qa@empresa.com"] } } },
+"contacts": [{ "name": "Ana (QA)", "email": "ana@empresa.com" }]
+```
+
+`po.jira` e `qa.jira` antigos continuam valendo como padrão do Jira quando `destinations[projeto].jira` não existe.
 
 ## Modo PO
 
@@ -180,14 +205,9 @@ Para cada projeto escolhido, peça o link do repositório de código e a pasta (
 2. `git -C <pasta> ls-remote --heads origin`: liste as branches, proponha qual é Production, Staging e Homolog e o PO confirma. Ambiente sem branch fica de fora.
 3. Guarde o projeto em `projects` (`name`, `path` absoluto, `stack`) e o mapa em `po.branches[projeto]` (`production`, `staging`, `homolog`).
 
-### P5. Jira
+### P5. Conectores
 
-1. Confira se o conector da Atlassian está ativo (`claude mcp list`). Se não estiver, mostre:
-   ```bash
-   claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp
-   ```
-   e peça ao PO para abrir `/mcp` e fazer o login (OAuth). O site da empresa pode precisar de liberação do admin da Atlassian.
-2. Conectado, liste os projetos Jira visíveis e pergunte o destino padrão de cada projeto: `po.jira[projeto] = { site, project }`. O PO pode pular. É só sugestão: ele troca a cada envio.
+Rode a seção **Conectores** acima. Se o PO usa Jira e não tem `destinations[projeto].jira`, o padrão antigo `po.jira[projeto] = { site, project }` também serve.
 
 ### P6. Exportação
 
@@ -205,7 +225,7 @@ Substitui os passos 3 a 6 do Dev. Continua **uma pergunta por vez**, e só grava
 
 ### Q1. Plugins
 
-Nenhum plugin é obrigatório além do conector Atlassian (Q7). Recomende a extensão do Chrome (claude-in-chrome) para o navegador. Rode `claude plugin list` só se o QA quiser conferir.
+Nenhum plugin é obrigatório; para enviar, ao menos um conector (Jira, Monday, Slack ou Gmail, no Q7). Recomende a extensão do Chrome (claude-in-chrome) para o navegador. Rode `claude plugin list` só se o QA quiser conferir.
 
 ### Q2. System-design
 
@@ -232,9 +252,9 @@ O QA hoje pode não ter repositório próprio de Cypress. Para **cada ferramenta
 
 Sem "sim", **não grave a chave** e o fluxo segue sem a ferramenta.
 
-### Q7. Jira
+### Q7. Conectores
 
-Igual ao **P5 do PO**, gravando o destino padrão em `qa.jira[projeto] = { site, project }`.
+Igual ao **P5 do PO** (seção **Conectores**).
 
 ### Q8. Exportação
 

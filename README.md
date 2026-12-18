@@ -75,9 +75,9 @@ Para quem define atividades sem mexer no código. Roda em 6 estágios, uma pergu
 3. Documento
 4. Revisão
 5. Aceite (gera o .docx com pandoc)
-6. Jira (cria a atividade e anexa o arquivo que você escolher (cópia assinada ou .docx))
+6. Envio (cria a atividade no Jira e/ou Monday, avisa no Slack e/ou Gmail e anexa o arquivo que você escolher: cópia assinada ou .docx)
 
-Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), mapeia as branches Production/Staging/Homolog, confere o conector Atlassian e o pandoc. Depois, `/devflow:po <atividade>`.
+Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), mapeia as branches Production/Staging/Homolog, confere os conectores de envio e o pandoc. Depois, `/devflow:po <atividade>`.
 
 **Onde fica o documento:** `~/docs/po/<projeto>/YYYY-MM-DD-<slug>.md` (e o `.docx` ao lado).
 
@@ -85,7 +85,7 @@ Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), ma
 - Escrita só em `~/docs/po/`, `~/system-design/devflow.json` (mais o `.git/info/exclude` do system-design), `/tmp` e na memória e planos do Claude. Código dos projetos, `git commit/pull/merge`, `npm install` e afins são barrados.
 - As travas cobrem os comandos de escrita comuns e protegem contra engano do Claude; não são uma sandbox.
 - GitHub só leitura (criar PR, push e semelhantes são barrados, também via conector).
-- Editar, mover ou apagar no Jira pede autorização, inclusive pelo gateway `executeWrite`/`executeDestructive`. Criar atividade e anexar arquivo passam.
+- Editar, mover ou apagar no Jira ou no Monday pede autorização, inclusive pelo gateway `executeWrite`/`executeDestructive`. Criar atividade e anexar arquivo passam.
 - Documento com `Status: assinado` não é alterado sem autorização. Mudança vira `-v2`.
 - Trocar para Dev/QA pede confirmação.
 
@@ -96,7 +96,7 @@ Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), ma
 | O quê | Para quê | Envia dados? |
 |---|---|---|
 | `pm-skills` (`pm-execution`, `pm-product-discovery`) | Skills de descoberta e documento | Não: só skills em Markdown, sem scripts, hooks nem MCP |
-| Atlassian MCP (`https://mcp.atlassian.com/v2/mcp`) | Criar a atividade e anexar o .docx no Jira | Sim, só para o seu site Jira, via OAuth (`/mcp`) |
+| Conectores de envio (Jira, Monday, Slack, Gmail) | Criar a atividade, anexar o .docx e avisar | Sim, para a conta conectada; o envio confere se é a da empresa (ver **Conectores de envio**) |
 | `pandoc` | Gerar o .docx | Não |
 | `product-management` / `engineering` (opcionais) | Skills extras da Anthropic | Os MCPs embutidos (Slack, Linear, Notion...) enviariam dados. Só use com `deniedMcpServers` gravado **antes** de instalar; o setup guia o passo a passo |
 
@@ -104,24 +104,24 @@ Setup: `/devflow:setup po` clona o system-design e os projetos (só leitura), ma
 
 Para quem testa as atividades sem mexer no código. Entrada: `/devflow:qa <CHAVE>` ou "use o fluxo de testes". O ciclo 1 roda em 6 estágios, uma pergunta por vez, em pt-BR e sem caveman/ponytail:
 
-1. Contexto (atividade e comentários no Jira, guias do system-design; retoma o documento se já existir)
+1. Contexto (atividade e comentários no Jira ou Monday, guias do system-design; retoma o documento se já existir)
 2. Plano de teste (critérios do PO, passos do Dev e regressão em volta; o documento já nasce aqui)
 3. Execução (Cypress/newman ou Chrome em staging/homolog; casos manuais e queries ficam com o QA)
 4. Aprovação (sempre do QA)
 5. Documento
-6. Entrega (baixar `.docx` e/ou enviar ao Jira, com confirmação)
+6. Entrega (baixar `.docx` e/ou enviar por Jira, Monday, Slack ou Gmail, com confirmação)
 
-**Production:** `/devflow:qa producao <CHAVE>`, em sessão nova, depois do deploy. O Claude mostra o roteiro um passo por vez; o QA testa e informa. Com confirmação, registra a validação no documento e comenta no Jira. Falha em Production nunca vira "validado".
+**Production:** `/devflow:qa producao <CHAVE>`, em sessão nova, depois do deploy. O Claude mostra o roteiro um passo por vez; o QA testa e informa. Com confirmação, registra a validação no documento e envia o aviso pelos destinos escolhidos. Falha em Production nunca vira "validado".
 
 **Quem faz o quê:**
-- **Claude:** lê o Jira e os guias, monta o plano, roda Cypress/newman ou o Chrome em staging/homolog, escreve o documento e redige o bug (para o Dev, por conversa).
+- **Claude:** lê a atividade (Jira ou Monday) e os guias, monta o plano, roda Cypress/newman ou o Chrome em staging/homolog, escreve o documento e redige o bug (para o Dev, por conversa).
 - **QA:** roda as queries do Dev, testa o que é manual, valida em Production e aprova o ciclo 1.
 
-Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, só leitura), as URLs de staging/homolog/production, Cypress/Postman (só se você tem e quer usar), o conector Atlassian e o pandoc. Tudo vai para o bloco `qa` do `devflow.json`.
+Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, só leitura), as URLs de staging/homolog/production, Cypress/Postman (só se você tem e quer usar), os conectores de envio e o pandoc. Tudo vai para o bloco `qa` do `devflow.json`.
 
 **Travas do QA** (mensagens começam com `devflow (QA):`):
 - **Banco de dados:** clientes comuns de banco (`mysql`, `mariadb`, `psql`, `mongo*`, `redis-cli`, `sqlite3`, dumps/restores, `artisan tinker/db/migrate`, `bin/magento db:`/`setup:db*`, `magerun db:` e afins) e MCPs com nome ou ação de banco são barrados, até para leitura. A lista é fixa: não é uma sandbox.
-- **Production:** comando, WebFetch, navegação do Chrome ou entrada de MCP com host de Production (inclusive `www.`) é barrado. Tools do Jira/Atlassian passam, porque só carregam texto.
+- **Production:** comando, WebFetch, navegação do Chrome ou entrada de MCP com host de Production (inclusive `www.`) é barrado. Tools do Jira/Atlassian e envios (Slack, Gmail, Monday) passam, porque só carregam texto (e os envios pedem confirmação).
 - **Aba do Chrome em Production:** trava as outras ações do Chrome até navegar para staging/homolog. Clique num link que leva a Production só é detectado no próximo `navigate`/`tabs_context_mcp` (a skill chama `tabs_context_mcp` depois de cada clique ou tecla que muda a página).
 - **Computer-use:** barrado.
 - **Sem hosts de Production configurados:** Cypress, newman, WebFetch e Chrome pedem confirmação.
@@ -129,11 +129,21 @@ Setup: `/devflow:setup qa` configura o system-design, os projetos (clone raso, s
 - **URL de Production em arquivo de teste** (pastas de Cypress/Postman) é barrada; no documento do QA (`~/docs/qa`) é livre, porque ele traz o roteiro de Production.
 - **Código dos projetos é só leitura**, exceto as pastas de Cypress/Postman configuradas. Instalar dependências só é liberado (com confirmação) dentro dessas pastas.
 - **Git:** `commit` e `push` são barrados.
-- **Jira:** editar, transicionar e comentar pedem confirmação na ferramenta. Criar atividade e anexar arquivo passam na ferramenta; o fluxo do QA só envia depois da sua confirmação.
+- **Jira/Monday:** editar, transicionar e comentar pedem confirmação na ferramenta. Criar atividade e anexar arquivo passam na ferramenta; o fluxo do QA só envia depois da sua confirmação.
 - **Config:** sair do modo QA ou mudar os alvos de `qa` no `devflow.json` pede confirmação.
 - As travas protegem contra engano do Claude; não são uma sandbox.
 
-**Dev, estágio Finalizar:** depois da verificação e antes de decidir a integração, o fluxo Dev pergunta se a mudança vai para o QA. Se sim, gera o "Como testar" (atividade, ambiente, pré-requisitos, massa de dados com queries SQL para o QA rodar, passos com resultado esperado, fluxos em volta e como desfazer os dados). Com o conector Atlassian e a confirmação do Dev, comenta o conteúdo em texto na atividade (é o que o Claude do QA lê) e anexa o `.md`; sem conector, mostra o caminho e pede para anexar. O Dev não executa as queries.
+**Dev, estágio Finalizar:** depois da verificação e antes de decidir a integração, o fluxo Dev pergunta se a mudança vai para o QA. Se sim, gera o "Como testar" (atividade, ambiente, pré-requisitos, massa de dados com queries SQL para o QA rodar, passos com resultado esperado, fluxos em volta e como desfazer os dados). Com a confirmação do Dev, envia pela skill `devflow:envio`: comentário em texto na atividade do Jira/Monday (é o que o Claude do QA lê), com o `.md` anexo, e aviso no Slack/Gmail; sem conector, mostra o caminho e pede para anexar. O Dev não executa as queries. Depois da integração, o fluxo também oferece avisar o PR pelos mesmos destinos.
+
+## Conectores de envio
+
+PO (atividade nova), QA (entrega e Production) e Dev ("Como testar" e PR) enviam pela skill `devflow:envio`, usando os conectores **já conectados no Claude**: Jira, Monday, Slack e Gmail, em qualquer combinação.
+
+- **Detecção:** a cada envio, só são oferecidos os conectores ativos na sessão.
+- **Conta da empresa:** o conector envia pela conta ligada ao Claude, que pode ser pessoal. Antes de enviar, a skill confere a conta de cada conector com a gravada em `connectors` e para se for outra (reconecte em Claude → Configurações → Conectores).
+- **Destinos e agenda:** `destinations[projeto]` guarda o padrão (projeto Jira, board Monday, canal Slack, e-mails) e `contacts` guarda a agenda de e-mails. No envio você seleciona da lista; e-mail novo é oferecido para entrar nela.
+- **Confirmação:** tudo é mostrado antes e só sai com o seu ok. O mod também pede confirmação na ferramenta para mensagem do Slack, e-mail, update do Monday e comentário, em qualquer modo. Rascunho não pede.
+- **Setup:** `/devflow:setup conectores` (ou dentro do setup de cada modo).
 
 ## Onde fica cada coisa
 

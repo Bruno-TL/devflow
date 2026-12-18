@@ -1,4 +1,5 @@
 // Travas do modo QA (puro, sem engine nem I/O): QA nunca toca banco nem Production e só escreve em docs/qa e pastas de teste.
+import { isTrackerCreate, sendReason } from './connectors'
 import { normalize, poBash, poMcp, poWrite, type Verdict } from './po-guards'
 import type { QaTargets } from './projects'
 
@@ -54,10 +55,10 @@ export function qaWrite(path: string, home: string, t: QaTargets, content = ''):
   return test ? deny('URL de Production em arquivo de teste') : null
 }
 
-// Web (WebFetch/Chrome) e qualquer MCP com URL de Production no input; Atlassian/Jira/Confluence só levam texto (roteiro de Production no documento).
+// Web (WebFetch/Chrome) e qualquer MCP com URL de Production no input; Atlassian/Jira/Confluence e envios (Slack, Gmail, Monday) só levam texto (roteiro de Production).
 export function qaTool(tool: string, input: unknown, t: QaTargets): Verdict {
   const web = tool === 'WebFetch' || tool.startsWith('mcp__claude-in-chrome__')
-  if (!web && (!tool.startsWith('mcp__') || /atlassian|jira|confluence/i.test(tool))) return null
+  if (!web && (!tool.startsWith('mcp__') || /atlassian|jira|confluence/i.test(tool) || sendReason(tool) || isTrackerCreate(tool))) return null
   if (web && !hasHosts(t.prodHosts)) return ask('Production não configurado no devflow; confira se o alvo não é Production')
   return hitsProd(JSON.stringify(input ?? ''), t.prodHosts) ? deny('acessar host de Production') : null
 }

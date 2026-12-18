@@ -2,7 +2,7 @@
 
 ## 1. Identificação
 
-- Atividade Jira: <CHAVE> (<link>)
+- Atividade: <CHAVE> (<link do Jira ou Monday>)
 - Projeto: <projeto>
 - Ambiente: <staging | homolog>
 - QA: <nome>

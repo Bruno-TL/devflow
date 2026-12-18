@@ -8,7 +8,7 @@ argument-hint: <CHAVE-JIRA> | producao <CHAVE-JIRA>
 
 Atividade: $ARGUMENTS
 
-O painel do mod acompanha a **atividade** (criar o documento do ciclo 1, Chrome/Cypress/newman, `Status: ciclo 1 aprovado`, pandoc, envio ao Jira), só para frente; não lê os anúncios `Estágio N/6`. Se ficar para trás, o usuário pode usar `/devflow-stage <id>`. Não há skills externas neste fluxo.
+O painel do mod acompanha a **atividade** (criar o documento do ciclo 1, Chrome/Cypress/newman, `Status: ciclo 1 aprovado`, pandoc, envio por Jira, Monday, Slack ou Gmail), só para frente; não lê os anúncios `Estágio N/6`. Se ficar para trás, o usuário pode usar `/devflow-stage <id>`. Não há skills externas neste fluxo.
 
 ## 0. Antes de tudo
 
@@ -18,7 +18,7 @@ O painel do mod acompanha a **atividade** (criar o documento do ciclo 1, Chrome/
 4. Diga em uma linha: o Claude não toca no banco de dados nem executa nada em Production; as queries são rodadas pelo QA. A aprovação do ciclo 1 é sempre do QA.
 5. Se os argumentos começarem com `producao` (ou `produção`), vá para a seção **Production**. Senão, é o ciclo 1.
 
-**Jira:** leia a atividade e os comentários com as tools da Atlassian (`getJiraIssue` e afins). Anexo pode não ser legível pelo conector; use o comentário em texto que o Dev deixou. Se faltar o "Como testar" ou o documento do PO, avise o QA e siga com o que tiver.
+**Atividade (Jira ou Monday):** leia a atividade e os comentários/updates com as tools do conector ativo (Jira: `getJiraIssue` e afins; Monday: busca do item e `get_updates`). Em documento antigo o campo da Identificação é `Atividade Jira:`; mantenha. Anexo pode não ser legível pelo conector; use o comentário em texto que o Dev deixou. Se faltar o "Como testar" ou o documento do PO, avise o QA e siga com o que tiver.
 
 ## Ciclo 1
 
@@ -36,7 +36,7 @@ Siga na ordem. Anuncie cada estágio com `Estágio N/6: <nome>`. A partir do est
 ### Estágio 1/6: Contexto
 
 1. **Retomada:** procure `~/docs/qa/*/*-<CHAVE>-ciclo1.md`. Se existir, abra, diga em que estágio parou (campo `Estágio` da Identificação) e siga dele. Reteste depois da correção do Dev cai aqui e volta ao Estágio 3.
-2. Sem documento: leia a atividade no Jira (descrição e comentários: documento do PO com os critérios de aceite e o "Como testar" do Dev).
+2. Sem documento: leia a atividade no Jira ou no Monday (descrição e comentários: documento do PO com os critérios de aceite e o "Como testar" do Dev).
 3. Pergunte o projeto e o ambiente (staging ou homolog), usando `qa.envs`. Production não é opção no ciclo 1.
 4. Pergunte o nome do QA (uma pergunta). Ele vai no campo `QA:` do documento e no comentário de Production.
 5. `git -C ~/system-design pull --ff-only` (se falhar, avise e siga) e leia `~/system-design/<projeto>/docs/README.md`.
@@ -69,14 +69,14 @@ Complete o documento criado no estágio 2: seções 6 a 8 (pendências só se o 
 
 ### Estágio 6/6: Entrega
 
-Pergunte: **Baixar** ou **Enviar ao Jira** (pode fazer os dois).
+Pergunte: **Baixar** ou **Enviar** (pode fazer os dois).
 - **Baixar:** gere o `.docx` ao lado do `.md` e mostre o caminho:
 
   ```bash
   pandoc ~/docs/qa/<projeto>/<arquivo>.md -o ~/docs/qa/<projeto>/<arquivo>.docx
   ```
 
-- **Enviar ao Jira:** mostre o que vai (o `.docx` e o resumo do comentário). **Só envie depois que o QA confirmar.** Anexe o `.docx` com `uploadAttachmentToJiraIssue` e comente o resumo **na própria atividade testada** (as tools podem pedir autorização). Se falharem, peça ao QA para anexar à mão.
+- **Enviar:** gere o `.docx` (como em Baixar) e invoque a skill `devflow:envio` (ferramenta Skill) com: "entrega do ciclo 1 da atividade <CHAVE>", o resumo do resultado e o `.docx`. Ela detecta os conectores ativos (Jira, Monday, Slack, Gmail), confere se estão na conta da empresa e só envia com a confirmação do QA. No Jira/Monday, o resumo vai como comentário/update **na própria atividade testada**, com o `.docx` anexo; Slack e Gmail recebem o aviso com o link.
 
 Editar ou transicionar a atividade pede autorização do usuário.
 
@@ -86,5 +86,5 @@ Entrada: `producao <CHAVE-JIRA>`, em sessão nova, depois do deploy. Anuncie `Pr
 
 1. Ache o documento em `~/docs/qa/*/*-<CHAVE>-ciclo1.md`. Sem ele, avise e pare.
 2. Mostre o roteiro da seção 8, **um passo por vez**. O Claude não executa nada (nem navegador, nem Cypress, nem query); o QA testa e informa o resultado.
-3. No fim, **com confirmação do QA**: preencha a seção 9 (data, QA, resultado por passo), troque `Production: —` por `Production: validado em <data>` na Identificação e comente na atividade do Jira: "Validado em Production em <data> por <QA>", com o nome do campo `QA:` do documento (se faltar, pergunte).
+3. No fim, **com confirmação do QA**: preencha a seção 9 (data, QA, resultado por passo), troque `Production: —` por `Production: validado em <data>` na Identificação e invoque `devflow:envio` com "validação em Production da atividade <CHAVE>" e o texto "Validado em Production em <data> por <QA>" (nome do campo `QA:` do documento; se faltar, pergunte), para os destinos que o QA escolher.
 4. **Falha em Production:** redija a mensagem para o Dev (passos, esperado × obtido, evidência), registre a falha na seção 9 e **não** escreva "validado" nem comente "Validado em Production".

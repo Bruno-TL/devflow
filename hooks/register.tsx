@@ -7,6 +7,7 @@ import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, qaTargets, 
 import { bashTargets, isSigned, normalize, poBash, poMcp, poWrite } from './po-guards'
 import { hitsProd, isTestRun, qaBash, qaMcp, qaTool, qaWrite } from './qa-guards'
 import { MODE_LABEL, modeRows, rowText } from './modes'
+import { isTrackerCreate, sendReason } from './connectors'
 
 const PANE = 'devflow'
 const TITLE = 'Devflow'
@@ -53,7 +54,7 @@ const PO_STAGES: Stage[] = [
   { id: 'documento', label: 'Documento', skills: ['user-stories', 'test-scenarios', 'create-prd', 'job-stories'] },
   { id: 'revisao', label: 'Revisão', skills: ['pre-mortem'] },
   { id: 'aceite', label: 'Aceite', skills: [] },
-  { id: 'jira', label: 'Jira', skills: [] },
+  { id: 'jira', label: 'Envio', skills: [] },
 ]
 
 const QA_STAGES: Stage[] = [
@@ -247,12 +248,12 @@ const PANDOC_CMD = /\bpandoc\b/
 const QA_DELIVER = /^mcp__.+__(\w*upload|add)/i
 const QA_DOC = /\/docs\/qa\/.+\.md$/
 const DEV_REVIEW_DOC = /\/docs\/dev\/.+-code-review-dev\.md$/
-const JIRA_CREATE = /^mcp__.*(atlassian.*create.*issue|createJiraIssue|jira_create_issue)/i
 
-function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>): [string, string] | null {
+export function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>, stage: string | null = null): [string, string] | null {
   if (mode === 'po') {
     if (e.tool === 'Bash' && PANDOC_CMD.test(String(e.command ?? ''))) return ['aceite', 'pandoc']
-    if (JIRA_CREATE.test(e.tool)) return ['jira', 'criar issue']
+    if (isTrackerCreate(e.tool)) return ['jira', 'criar atividade']
+    if (sendReason(e.tool)) return ['jira', 'envio']
     return null
   }
   if (mode === 'qa') {
@@ -265,6 +266,8 @@ function activityStage(mode: Mode, e: { tool: string } & Record<string, unknown>
     if (e.tool.startsWith(CHROME) || (e.tool === 'Bash' && isTestRun(cmd))) return ['execucao', 'testes']
     if (e.tool === 'Bash' && PANDOC_CMD.test(cmd)) return ['entrega', 'pandoc']
     if (QA_DELIVER.test(e.tool)) return ['entrega', 'envio']
+    // Slack/Gmail/update antes do documento é conversa (ex.: bug para o Dev), não entrega.
+    if (sendReason(e.tool) && indexOf('qa', stage) >= indexOf('qa', 'documento')) return ['entrega', 'envio']
     return null
   }
   if (e.tool === 'Bash') {
@@ -485,7 +488,7 @@ export const register: Register = on => {
     const r = await next(e)
     const failed = 'deny' in r || r.isError
     const mode = (await read($, role)).current
-    const hit = failed ? null : activityStage(mode, e as never)
+    const hit = failed ? null : activityStage(mode, e as never, (await read($, flow)).stage)
     if (hit) await advance($, mode, hit[0], hit[1])
     const written = String((e as { file_path?: unknown }).file_path ?? '')
     const cmd = String((e as { command?: unknown }).command ?? '')
@@ -569,6 +572,8 @@ export const register: Register = on => {
       if (docs) return { decision: 'deny', reason: docs }
     }
     if (MCP_DELETE.test(e.tool)) return { decision: 'ask', reason: `devflow: ${e.tool} apaga dados. Confirme.` }
+    const send = sendReason(e.tool)
+    if (send) return { decision: 'ask', reason: send }
     return next(e)
   }).catch(() => ({ decision: 'deny', reason: 'devflow: trava de segurança falhou; chamada recusada.' }))
 

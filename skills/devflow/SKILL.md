@@ -67,9 +67,10 @@ Siga na ordem. Só pule um estágio se o usuário pedir ou se a skill do estági
   5. Mostre no chat um resumo curto e o caminho do arquivo. Espere o Dev.
   6. Se ele aprovar, siga para Security. Se pedir ajustes, corrija, rode os testes, atualize o documento e mostre de novo. Ajuste grande volta ao estágio 5.
 - **Como testar (estágio 9):** depois da verificação e antes de `finishing-a-development-branch`, pergunte ao Dev se a mudança vai para o QA. Se não, siga. Se sim:
-  1. Peça a chave do Jira e escreva `~/docs/dev/<projeto>/YYYY-MM-DD-<CHAVE>-como-testar.md` (crie a pasta) a partir de `como-testar.md` (na pasta base desta skill), com Write.
+  1. Peça a chave da atividade (Jira ou Monday) e escreva `~/docs/dev/<projeto>/YYYY-MM-DD-<CHAVE>-como-testar.md` (crie a pasta) a partir de `como-testar.md` (na pasta base desta skill), com Write.
   2. Na massa de dados, as queries SQL são **texto para o QA rodar**. Você não as executa.
-  3. Com o conector Atlassian ativo e a **confirmação do Dev**, comente o **conteúdo em texto** na atividade (é o que o Claude do QA lê pelo conector) e anexe o `.md`. Sem conector, mostre o caminho e peça ao Dev para anexar.
+  3. Invoque `devflow:envio` (ferramenta Skill) com "Como testar da atividade <CHAVE>", o **conteúdo em texto** e o `.md`. No Jira/Monday ele vai como comentário/update na atividade (é o que o Claude do QA lê pelo conector), com o `.md` anexo; Slack/Gmail avisam o QA com o link. Sem nenhum conector ativo, mostre o caminho e peça ao Dev para anexar.
+- **Aviso de integração/PR (estágio 9):** depois de `finishing-a-development-branch`, se a branch virou PR ou foi integrada, pergunte ao Dev se quer avisar. Se sim, invoque `devflow:envio` com "PR/integração da atividade <CHAVE>", o link do PR (ou a branch e o commit) e um resumo de 3 a 5 linhas.
 - Ao entrar em cada estágio, diga em uma linha: `Estágio N/9: <nome>`.
 - Ao terminar cada estágio, diga o próximo e espere aprovação só onde a skill do estágio exigir (brainstorm, plano, integração).
 - Fique de olho no painel: com contexto acima de 85%, sugira compactar antes do próximo estágio; com limite semanal acima de 90%, avise antes de disparar subagentes.

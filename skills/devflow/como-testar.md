@@ -1,6 +1,6 @@
 # Como testar: <CHAVE> — <título da atividade>
 
-**Atividade:** <CHAVE> (<link do Jira>)
+**Atividade:** <CHAVE> (<link do Jira ou Monday>)
 **Projeto:** <projeto>
 **Autor (Dev):** <nome> · **Data:** <AAAA-MM-DD>
 **Branch / PR:** <branch ou link>

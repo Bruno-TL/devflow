@@ -1,3 +1,5 @@
+import { mondayWrite } from './connectors'
+
 // Travas do modo PO (puro, sem engine nem I/O): PO não altera código, GitHub, Jira nem documento assinado.
 export type Verdict = { decision: 'deny' | 'ask'; reason: string } | null
 
@@ -190,6 +192,7 @@ export function poMcp(tool: string): Verdict {
   if (/github/i.test(server) && !/^(get|list|search|read|view|download|check|find)/i.test(action)) return deny(`${action} (GitHub)`)
   if (/^execute(Write|Destructive)$/.test(action)) return ask(action) // gateway Atlassian: edição/remoção genéricas
   if ((/atlassian|jira|confluence/i.test(server) || /jira|confluence/i.test(action)) && ATL_WRITE.test(action)) return ask(action)
+  if (mondayWrite(tool)) return ask(`${action} (Monday)`)
   return null
 }
 

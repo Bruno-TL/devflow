@@ -10,7 +10,7 @@
 - Aceite: —
 - Versão: v1
 - Status: rascunho
-- Jira: <link, preenchido no fim>
+- Atividade: <link do Jira ou Monday, preenchido no fim>
 
 ## 2. Contexto e problema
 

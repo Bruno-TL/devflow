@@ -1,6 +1,6 @@
 ---
 name: devflow
-description: Fluxo de desenvolvimento completo, do início ao fim (brainstorm → plano → build → TDD → code review → code review dev → security → finalizar), usando Superpowers com estilo caveman e ponytail. Use quando o usuário escrever "use o fluxo de desenvolvimento", "utilize o fluxo de desenvolvimento", digitar /devflow, pedir "devflow" ou pedir para tocar uma feature pelo fluxo inteiro.
+description: Fluxo de desenvolvimento completo, do início ao fim (brainstorm → plano → build → TDD → code review → big o → code review dev → security → finalizar), usando Superpowers com estilo caveman e ponytail. Use quando o usuário escrever "use o fluxo de desenvolvimento", "utilize o fluxo de desenvolvimento", digitar /devflow, pedir "devflow" ou pedir para tocar uma feature pelo fluxo inteiro.
 argument-hint: <feature ou tarefa>
 ---
 
@@ -30,9 +30,10 @@ Siga na ordem. Só pule um estágio se o usuário pedir ou se a skill do estági
 | 3 | Build | `superpowers:subagent-driven-development` (padrão); `superpowers:executing-plans` se o usuário quiser execução inline ou não houver subagentes; `superpowers:dispatching-parallel-agents` para tarefas independentes em paralelo | todas as tarefas do plano feitas |
 | 4 | TDD | `superpowers:test-driven-development` | cada tarefa com teste vermelho → verde → refactor (dentro do build ou como passada final de cobertura) |
 | 5 | Code review | `superpowers:requesting-code-review` | findings tratados (use `superpowers:receiving-code-review` para responder) |
-| 6 | Code Review Dev | sem skill: monte o pacote de revisão (regra **Code Review Dev** abaixo) | Dev aprovou ou os ajustes pedidos foram feitos |
-| 7 | Security | `security-review` para o diff da branch; `security-audit` (Cloudflare) quando o usuário pedir auditoria completa/pen test ou a mudança tocar auth, input externo, permissões, segredos ou dados de outros usuários | sem findings altos/críticos abertos |
-| 8 | Finalizar | `superpowers:verification-before-completion`, depois **Como testar para o QA** (regra abaixo), depois `superpowers:finishing-a-development-branch` | verificado com evidência; "Como testar" tratado; integração decidida pelo usuário |
+| 6 | Big O | `devflow:big-o` em modo **Pipeline** sobre o diff da branch (regra **Big O** abaixo) | nenhum `BLOQUEAR` aberto; `ATENCAO` tratado ou aceito pelo Dev |
+| 7 | Code Review Dev | sem skill: monte o pacote de revisão (regra **Code Review Dev** abaixo) | Dev aprovou ou os ajustes pedidos foram feitos |
+| 8 | Security | `security-review` para o diff da branch; `security-audit` (Cloudflare) quando o usuário pedir auditoria completa/pen test ou a mudança tocar auth, input externo, permissões, segredos ou dados de outros usuários | sem findings altos/críticos abertos |
+| 9 | Finalizar | `superpowers:verification-before-completion`, depois **Como testar para o QA** (regra abaixo), depois `superpowers:finishing-a-development-branch` | verificado com evidência; "Como testar" tratado; integração decidida pelo usuário |
 
 ## Regras
 
@@ -49,7 +50,13 @@ Siga na ordem. Só pule um estágio se o usuário pedir ou se a skill do estági
 - **Sem SSH para staging/homolog/produção.** Nunca use `ssh`, `scp`, `sftp`, `rsync` remoto, `ssh-add` nem leia chaves (`~/.ssh`, `id_*`, `.pem`, `.ppk`). O mod bloqueia. Se precisar de algo de um servidor, peça ao usuário para rodar com `! <comando>` e colar a saída.
 - **Deletes só com confirmação.** `rm`, `git clean/rm/branch -D/reset --hard`, `docker rm/volume rm/prune`, `DROP/TRUNCATE/DELETE FROM`, `artisan migrate:fresh/db:wipe`, `redis-cli del/flush*` e tools MCP de delete pedem aprovação da pessoa (mesmo em auto mode). Antes, diga em uma linha o que vai apagar e por quê.
 - **Limite de 5h a 90%:** quando o mod avisar (toast ou contexto `devflow: limite de 5h`), pare no fim do passo atual, mostre onde o fluxo está e o próximo passo, e sugira pausar até o reset. Só siga se o usuário confirmar.
-- **Code Review Dev (estágio 6):** depois do code review automático, passe a mudança para o Dev revisar.
+- **Big O (estágio 6):** invoque `devflow:big-o` pedindo o modo Pipeline sobre `git diff <base>...HEAD` mais o que não foi commitado, incluindo quem chama o que mudou.
+  1. `APROVADO`: siga para o Code Review Dev.
+  2. `BLOQUEAR`: corrija, rode os testes e rode a big-o de novo. Correção grande volta ao estágio 5.
+  3. `ATENCAO`: mostre o bloco ao Dev e pergunte se corrige agora ou aceita; não corrija por conta própria.
+  4. Cole os blocos (inclusive `APROVADO`) na seção "O que foi feito" do documento do Code Review Dev.
+  5. Mudança sem código que escale com dados (só texto, config, estilo): diga em uma linha e pule.
+- **Code Review Dev (estágio 7):** depois do code review automático, passe a mudança para o Dev revisar.
   1. Escreva `~/docs/dev/<projeto>/YYYY-MM-DD-<feature>-code-review-dev.md` (crie a pasta) a partir de `code-review-dev.md` (na pasta base desta skill), com Write. O painel avança quando esse arquivo é gravado.
   2. **Arquivos alterados:** saia de `git diff --stat <base>...HEAD` mais o que não foi commitado. Uma linha por arquivo dizendo o que mudou nele.
   3. **O que foi feito:** objetivo, decisões tomadas, o que ficou de fora e os findings do code review e como foram tratados.
@@ -59,11 +66,11 @@ Siga na ordem. Só pule um estágio se o usuário pedir ou se a skill do estági
      - Sem front-end nem rota: escreva "sem teste manual aplicável" e o porquê.
   5. Mostre no chat um resumo curto e o caminho do arquivo. Espere o Dev.
   6. Se ele aprovar, siga para Security. Se pedir ajustes, corrija, rode os testes, atualize o documento e mostre de novo. Ajuste grande volta ao estágio 5.
-- **Como testar (estágio 8):** depois da verificação e antes de `finishing-a-development-branch`, pergunte ao Dev se a mudança vai para o QA. Se não, siga. Se sim:
+- **Como testar (estágio 9):** depois da verificação e antes de `finishing-a-development-branch`, pergunte ao Dev se a mudança vai para o QA. Se não, siga. Se sim:
   1. Peça a chave do Jira e escreva `~/docs/dev/<projeto>/YYYY-MM-DD-<CHAVE>-como-testar.md` (crie a pasta) a partir de `como-testar.md` (na pasta base desta skill), com Write.
   2. Na massa de dados, as queries SQL são **texto para o QA rodar**. Você não as executa.
   3. Com o conector Atlassian ativo e a **confirmação do Dev**, comente o **conteúdo em texto** na atividade (é o que o Claude do QA lê pelo conector) e anexe o `.md`. Sem conector, mostre o caminho e peça ao Dev para anexar.
-- Ao entrar em cada estágio, diga em uma linha: `Estágio N/8: <nome>`.
+- Ao entrar em cada estágio, diga em uma linha: `Estágio N/9: <nome>`.
 - Ao terminar cada estágio, diga o próximo e espere aprovação só onde a skill do estágio exigir (brainstorm, plano, integração).
 - Fique de olho no painel: com contexto acima de 85%, sugira compactar antes do próximo estágio; com limite semanal acima de 90%, avise antes de disparar subagentes.
 - Não faça push nem merge sem pedido explícito.

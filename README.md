@@ -7,9 +7,10 @@ Fluxo de desenvolvimento completo para o Claude Code, montado com as skills do S
 3. Build
 4. TDD
 5. Code review
-6. Code Review Dev (pacote para o Dev revisar: arquivos alterados, o que foi feito e testes manuais de tela ou de rota no Postman)
-7. Security
-8. Finalizar
+6. Big O (skill `devflow:big-o` em modo Pipeline sobre o diff: veredito APROVADO, ATENCAO ou BLOQUEAR para tempo, memória e idas ao banco)
+7. Code Review Dev (pacote para o Dev revisar: arquivos alterados, o que foi feito e testes manuais de tela ou de rota no Postman)
+8. Security
+9. Finalizar
 
 As respostas saem no estilo caveman (curtas) e ponytail (a menor mudança que resolve).
 

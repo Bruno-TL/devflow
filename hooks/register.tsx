@@ -33,6 +33,7 @@ const DEV_STAGES: Stage[] = [
     label: 'Code review',
     skills: ['requesting-code-review', 'receiving-code-review', 'ponytail-review', 'code-review'],
   },
+  { id: 'bigo', label: 'Big O', skills: ['big-o'] },
   { id: 'devreview', label: 'Code Review Dev', skills: [] },
   { id: 'security', label: 'Security', skills: ['security-review', 'security-audit'] },
   {

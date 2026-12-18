@@ -210,7 +210,7 @@ const isDelete = (cmd: string) => DELETE_CMD.some(r => r.test(cmd))
 const MCP_DELETE = /^mcp__.*(^|_)(delete|remove|drop|del|hdel|xdel|srem|zrem|lrem|lpop|rpop|expire|rename)($|_)/i
 
 // Specs e planos só em ~/docs/superpowers/ (nunca docs/superpowers/ dentro do projeto).
-const HOME_DOCS = /^(\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)[\\/]docs[\\/]superpowers[\\/]/
+const HOME_DOCS = /^(\/(?:home|Users)\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)[\\/]docs[\\/]superpowers[\\/]/
 const SP_DOC = /[\\/](docs[\\/]|\.)superpowers[\\/]|[\\/](specs|plans|sdd)[\\/]\d{4}-\d{2}-\d{2}-[^\\/]*$/
 const docsReason = (path: string) =>
   SP_DOC.test(path) && !HOME_DOCS.test(path)

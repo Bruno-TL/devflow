@@ -101,6 +101,8 @@ test('specs e planos só em ~/docs/superpowers', async ($, on) => {
   expect((await check($, 'Write', { file_path: '/repo/docs/superpowers/specs/2026-11-05-x.md' })).decision).toBe('deny')
   expect((await check($, 'Write', { file_path: '/repo/plans/2026-11-05-x.md' })).decision).toBe('deny')
   expect((await check($, 'Write', { file_path: '/home/u/docs/superpowers/plans/2026-11-05-x.md' })).decision).toBe('allow')
+  expect((await check($, 'Write', { file_path: '/Users/u/docs/superpowers/specs/2026-11-05-x.md' })).decision).toBe('allow')
+  expect((await check($, 'Write', { file_path: '/Users/u/repo/docs/superpowers/specs/2026-11-05-x.md' })).decision).toBe('deny')
   expect((await check($, 'Write', { file_path: '/repo/src/app.ts' })).decision).toBe('allow')
 })
 

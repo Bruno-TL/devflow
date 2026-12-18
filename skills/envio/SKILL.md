@@ -21,6 +21,8 @@ Leia `~/system-design/devflow.json` (pode não existir: siga sem padrões). Use 
 - `contacts`: a agenda de e-mails, `[{ "name": "...", "email": "..." }]`.
 - Legado: sem `destinations[projeto].jira`, use `po.jira[projeto]` ou `qa.jira[projeto]` como padrão do Jira.
 
+**Projeto liberado?** Descubra o projeto do envio (o que quem chamou passou, o da pasta da sessão ou, na dúvida, pergunte). Com o bloco `connectors` na config, só envie se existir `destinations[projeto]`. Se não existir, **pare**: diga que o projeto não está liberado para os conectores (pode ser de outra empresa), não ofereça destinos e oriente `/devflow:setup conectores` para liberar. O mod também barra as tools de envio quando a sessão está dentro de um projeto não liberado. Sem o bloco `connectors` (setup nunca rodado), siga e sugira o setup uma vez.
+
 ## 2. Detectar os conectores ativos
 
 Nos conectores do Claude, o nome do servidor aparece como UUID (`mcp__<uuid>__<ação>`), então procure pela **ação**:
@@ -77,7 +79,7 @@ Nunca invente link, ID de board ou canal: use o que a tool devolveu.
 Ao final, se surgiu algo novo, ofereça gravar **em uma pergunta só** no `~/system-design/devflow.json` (merge, preservando todo o resto):
 
 - e-mails novos em `contacts` (sem duplicar pelo e-mail; peça o nome se não souber) e, se o usuário quiser, em `destinations[projeto].gmail.to`;
-- canal, board ou projeto usados como novo padrão em `destinations[projeto]`;
+- canal, board ou projeto usados como novo padrão em `destinations[projeto]` (só de projeto já liberado; liberar projeto é só pelo setup);
 - conta confirmada em `connectors.<destino>`.
 
 Só grave com o sim do usuário.

@@ -141,6 +141,7 @@ PO (atividade nova), QA (entrega e Production) e Dev ("Como testar" e PR) enviam
 
 - **Detecção:** a cada envio, só são oferecidos os conectores ativos na sessão.
 - **Conta da empresa:** o conector envia pela conta ligada ao Claude, que pode ser pessoal. Antes de enviar, a skill confere a conta de cada conector com a gravada em `connectors` e para se for outra (reconecte em Claude → Configurações → Conectores).
+- **Projetos liberados:** só projetos marcados no setup como desta empresa (`destinations[projeto]`) enviam. Projeto de outra empresa ou pessoal fica de fora: a skill recusa e o mod barra envio, criação de atividade e anexo quando a sessão está dentro dele. Sem o setup de conectores (bloco `connectors`), nada muda.
 - **Destinos e agenda:** `destinations[projeto]` guarda o padrão (projeto Jira, board Monday, canal Slack, e-mails) e `contacts` guarda a agenda de e-mails. No envio você seleciona da lista; e-mail novo é oferecido para entrar nela.
 - **Confirmação:** tudo é mostrado antes e só sai com o seu ok. O mod também pede confirmação na ferramenta para mensagem do Slack, e-mail, update do Monday e comentário, em qualquer modo. Rascunho não pede.
 - **Setup:** `/devflow:setup conectores` (ou dentro do setup de cada modo).

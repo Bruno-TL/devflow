@@ -99,6 +99,21 @@ test('trava de delete pergunta', async ($, on) => {
   expect((await check($, 'Bash', { command: 'npm run format' })).decision).toBe('allow')
 })
 
+test('envio barrado em projeto não liberado para conectores', async ($, on) => {
+  const cfg = JSON.stringify({ ...CFG, connectors: { slack: { workspace: 'empresa' } }, destinations: { 'loja-frontend': { slack: { channel: '#loja' } } } })
+  const env: any = { cwd: '/h/calculadora', text: cfg }
+  machine(on, env)
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })
+  const r = await check($, 'mcp__abc__slack_send_message', { text: 'oi' })
+  expect(r.decision).toBe('deny')
+  expect(r.reason).toContain('calculadora')
+  expect((await check($, 'mcp__atlassian__createJiraIssue', {})).decision).toBe('deny')
+  env.cwd = '/h/loja/front'
+  expect((await check($, 'mcp__abc__slack_send_message', { text: 'oi' })).decision).toBe('ask')
+  expect((await check($, 'mcp__atlassian__createJiraIssue', {})).decision).toBe('allow')
+})
+
 test('specs e planos só em ~/docs/superpowers', async ($, on) => {
   mock.clock(on)
   on('tool.check', () => ({ decision: 'allow' }))

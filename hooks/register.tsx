@@ -7,7 +7,7 @@ import { contextBlock, guideIndex, linkedOf, paneLabel, parseConfig, qaTargets, 
 import { bashTargets, isSigned, normalize, poBash, poMcp, poWrite } from './po-guards'
 import { hitsProd, isTestRun, qaBash, qaMcp, qaTool, qaWrite } from './qa-guards'
 import { MODE_LABEL, modeRows, rowText } from './modes'
-import { isTrackerCreate, sendReason } from './connectors'
+import { isTrackerCreate, outbound, sendBlocked, sendReason, sendRule } from './connectors'
 
 const PANE = 'devflow'
 const TITLE = 'Devflow'
@@ -79,8 +79,8 @@ const modes = atom(
   { shape: 'modes-1' },
 )
 const meter = atom({ plugin: 'devflow', key: 'meter' } as const, null, { shape: 'meter-1' })
-const EMPTY_ROLE: Role = { current: 'dev', configured: [], paths: [], qa: qaTargets(null) }
-const role = atom({ plugin: 'devflow', key: 'role' } as const, EMPTY_ROLE, { shape: 'role-2' })
+const EMPTY_ROLE: Role = { current: 'dev', configured: [], paths: [], noSend: [], qa: qaTargets(null) }
+const role = atom({ plugin: 'devflow', key: 'role' } as const, EMPTY_ROLE, { shape: 'role-3' })
 // shortcut: um flag por sessão, não por aba; upgrade se o QA usar várias abas
 const prodTab = atom({ plugin: 'devflow', key: 'prodTab' } as const, false, { shape: 'prodTab-1' })
 const CHROME = 'mcp__claude-in-chrome__'
@@ -139,7 +139,7 @@ async function loadRole($: EngineInterface): Promise<Role> {
   try {
     const home = (await $.env.get('HOME')) ?? ''
     const { cfg } = await loadConfig($, home)
-    if (cfg) next = { current: cfg.mode, configured: cfg.configured, paths: cfg.projects.map(p => p.path), qa: qaTargets(cfg) }
+    if (cfg) next = { current: cfg.mode, configured: cfg.configured, paths: cfg.projects.map(p => p.path), noSend: sendRule(cfg), qa: qaTargets(cfg) }
   } catch {
     // sem config legível: fica no padrão
   }
@@ -552,6 +552,11 @@ export const register: Register = on => {
       if (v) return v
       if (e.tool.startsWith(CHROME) && !TAB_ESCAPE.has(e.tool) && (await read($, prodTab)))
         return { decision: 'deny', reason: 'devflow (QA): aba em Production; navegue para staging/homolog antes.' }
+    }
+    if (rl.noSend.length && outbound(e.tool)) {
+      const blocked = sendBlocked((await $.session.cwd()) ?? '', rl.paths, rl.noSend)
+      if (blocked)
+        return { decision: 'deny', reason: `devflow: o projeto em ${blocked} não está liberado para conectores (pode ser de outra empresa). Para liberar, rode /devflow:setup conectores.` }
     }
     if (guarded && e.tool.startsWith('mcp__')) {
       const v = qa ? qaMcp(e.tool) : poMcp(e.tool)

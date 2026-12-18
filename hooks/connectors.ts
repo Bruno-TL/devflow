@@ -21,3 +21,19 @@ export const mondayWrite = (tool: string) => MONDAY_WRITE.test(action(tool))
 // Criar atividade em um tracker (Jira ou Monday).
 export const isTrackerCreate = (tool: string) =>
   /^mcp__.*(atlassian.*create.*issue|createJiraIssue|jira_create_issue)/i.test(tool) || /^create_items?$/.test(action(tool))
+
+// Tudo que leva dados para fora: envio, criar atividade, anexar arquivo.
+export const outbound = (tool: string) => sendReason(tool) !== null || isTrackerCreate(tool) || /upload/i.test(action(tool))
+
+// Projetos sem destinations[nome] não usam conectores (podem ser de outra empresa).
+// Só vale depois do setup de conectores (bloco connectors); antes disso, nada muda.
+export function sendRule(cfg: { projects: { name: string; path: string }[]; connectors?: unknown; destinations?: Record<string, unknown> }): string[] {
+  if (!cfg.connectors) return []
+  return cfg.projects.filter(p => !cfg.destinations?.[p.name]).map(p => p.path)
+}
+
+// Projeto registrado mais específico que contém a pasta, se ele não estiver liberado.
+export function sendBlocked(cwd: string, paths: string[], noSend: string[]): string | null {
+  const own = paths.filter(p => cwd === p || cwd.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0]
+  return own && noSend.includes(own) ? own : null
+}

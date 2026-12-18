@@ -148,9 +148,13 @@ Também roda sozinho com `/devflow:setup conectores`. Configura os destinos de e
 
 1. **Quais estão ativos:** procure pela ação (o servidor costuma ser UUID), primeiro nas tools já disponíveis na sessão e depois com ToolSearch nas adiadas (se existir): `jira issue`, `monday board item`, `slack send message`, `gmail send email profile`. Liste o que achou e o que falta. Para o que falta, explique: conectar em Claude → Configurações → Conectores (claude.ai) ou, no Jira, `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp` e login em `/mcp`.
 2. **Conta da empresa:** o e-mail ou a conta conectada no Claude pode não ser a da empresa. Para cada conector ativo, chame a tool de identidade (`atlassianUserInfo`/`getAccessibleAtlassianResources`, `get_user_context`, perfil do Slack, `get_profile` do Gmail), mostre a conta e pergunte se é a da empresa. Se não for, pare esse conector e explique como reconectar com a conta certa; não grave nada dele. Se for, guarde em `connectors`: `jira.site`, `monday.account`, `slack.workspace`, `gmail.account`.
-3. **Destinos padrão por projeto:** para cada projeto, pergunte o padrão de cada conector confirmado (liste com as tools quando der): `destinations[projeto].jira.project`, `.monday.board` (e `group`), `.slack.channel`, `.gmail.to` (lista de e-mails). É só sugestão: muda a cada envio.
-4. **Agenda de e-mails:** pergunte os e-mails que costumam receber as entregas (QA, PO, cliente) e grave em `contacts` como `{ "name", "email" }`, sem duplicar. Os envios depois só selecionam dessa lista; e-mail novo usado num envio é oferecido para entrar nela.
-5. Grave por **merge** no `devflow.json` (mostre e grave com confirmação), sem mexer em `mode`, `configured`, `projects`, `links`, `po` e `qa`.
+3. **Quais projetos usam os conectores:** a máquina pode ter projetos de outra empresa (ou pessoais), e os conectores enviam pela conta da empresa confirmada no passo 2. Pergunte (AskUserQuestion, `multiSelect`, com os projetos de `projects`; mais de 4, divida em perguntas) **quais projetos são desta empresa e podem enviar**. Nenhum vem marcado por padrão.
+   - Projeto liberado = tem a chave `destinations[projeto]` (mesmo vazia, `{}`). Projeto sem a chave **não envia**: a skill de envio recusa e o mod barra as tools de envio quando a sessão está dentro dele.
+   - Projeto que deixou de ser liberado: remova a chave `destinations[projeto]`.
+   - Projeto do PO/QA sem código clonado (fora de `projects`): pergunte o nome dele também, se o PO/QA enviar por ele.
+4. **Destinos padrão (só dos liberados):** para cada projeto liberado, pergunte o padrão de cada conector confirmado (liste com as tools quando der): `destinations[projeto].jira.project`, `.monday.board` (e `group`), `.slack.channel`, `.gmail.to` (lista de e-mails). É só sugestão: muda a cada envio.
+5. **Agenda de e-mails:** pergunte os e-mails que costumam receber as entregas (QA, PO, cliente) e grave em `contacts` como `{ "name", "email" }`, sem duplicar. Os envios depois só selecionam dessa lista; e-mail novo usado num envio é oferecido para entrar nela.
+6. Grave por **merge** no `devflow.json` (mostre e grave com confirmação), sem mexer em `mode`, `configured`, `projects`, `links`, `po` e `qa`.
 
 Formato:
 
@@ -160,7 +164,7 @@ Formato:
 "contacts": [{ "name": "Ana (QA)", "email": "ana@empresa.com" }]
 ```
 
-`po.jira` e `qa.jira` antigos continuam valendo como padrão do Jira quando `destinations[projeto].jira` não existe.
+`po.jira` e `qa.jira` antigos continuam valendo como padrão do Jira quando `destinations[projeto].jira` não existe, mas só liberam o envio se o projeto estiver em `destinations`. Sem o bloco `connectors` (setup de conectores nunca rodado), nada é barrado, como antes.
 
 ## Modo PO
 

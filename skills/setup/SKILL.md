@@ -131,6 +131,7 @@ Regras do arquivo:
 - `connectors`, `destinations` e `contacts` (seção **Conectores**) são opcionais. Preserve-os ao gravar por qualquer caminho.
 - Cada `name` é kebab-case e único.
 - `path` é absoluto, sem `/` no fim.
+- `localDocs` (opcional, `true|false`): o projeto versiona specs, planos e sdd em `<path>/docs/superpowers/` em vez de `~/docs/superpowers/`. Só grave se o dev pedir, e preserve o valor que já houver.
 - `via` é `docker`, `url`, `ngrok` ou `outro`.
 - Um JSON inválido é ignorado pelo mod, e o fluxo segue sem guias.
 

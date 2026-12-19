@@ -125,6 +125,19 @@ test('specs e planos só em ~/docs/superpowers', async ($, on) => {
   expect((await check($, 'Write', { file_path: '/repo/src/app.ts' })).decision).toBe('allow')
 })
 
+test('localDocs libera docs/superpowers só no projeto marcado', async ($, on) => {
+  const cfg = JSON.stringify({ ...CFG, projects: CFG.projects.map(p => (p.name === 'loja-backend' ? { ...p, localDocs: true } : p)) })
+  machine(on, { cwd: '/h/loja/back', text: cfg })
+  on('tool.check', () => ({ decision: 'allow' }))
+  await $.skill.prompt({ skill: 'devflow:devflow', text: 'X' })
+  const write = async (file_path: string) => (await check($, 'Write', { file_path })).decision
+  expect(await write('/h/loja/back/docs/superpowers/plans/2026-11-05-x.md')).toBe('allow')
+  expect(await write('/h/loja/back/.worktrees/f/docs/superpowers/specs/2026-11-05-x.md')).toBe('allow')
+  expect(await write('/h/loja/front/docs/superpowers/plans/2026-11-05-x.md')).toBe('deny')
+  expect(await write('/h/loja/back/../front/docs/superpowers/plans/2026-11-05-x.md')).toBe('deny')
+  expect(await write('/h/loja/back/plans/2026-11-05-x.md')).toBe('deny')
+})
+
 test('5h a 90% injeta sugestão de pausa', async ($, on) => {
   mock.clock(on)
   on('ui.open', () => ({ value: { isPlaced: true } }))

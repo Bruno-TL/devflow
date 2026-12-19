@@ -152,7 +152,7 @@ PO (atividade nova), QA (entrega e Production) e Dev ("Como testar" e PR) enviam
 |---|---|
 | Config da máquina | `~/system-design/devflow.json` |
 | Guias por projeto | `~/system-design/<projeto>/docs/` (índice em `README.md`) |
-| Specs, planos e artefatos de execução | `~/docs/superpowers/{specs,plans,sdd}/` |
+| Specs, planos e artefatos de execução | `~/docs/superpowers/{specs,plans,sdd}/` (ou `<projeto>/docs/superpowers/` com `localDocs: true`) |
 | Documentos do PO | `~/docs/po/<projeto>/` |
 | Documentos do QA (ciclo 1) | `~/docs/qa/<projeto>/YYYY-MM-DD-<CHAVE>-ciclo1.md` |
 | Code Review Dev | `~/docs/dev/<projeto>/YYYY-MM-DD-<feature>-code-review-dev.md` |
@@ -166,7 +166,7 @@ Valem sempre, com ou sem setup, inclusive em subagentes.
 - **Delete pede confirmação:** `rm`, `git clean`/`branch -D`/`reset --hard`, `docker rm`/`prune`, `DROP`/`TRUNCATE`/`DELETE FROM`, `artisan migrate:fresh`/`db:wipe`, `redis-cli del`/`flush*` e tools MCP de delete.
 - **Ler segredo pede confirmação:** `.env`/`.env.*` (exceto `.example`, `.sample`, `.dist` e `.template`), `app/etc/env.php`, `auth.json`, `credentials.json`, `.npmrc`, `.pgpass`, `.my.cnf`, `*.key`, `*.p12` e `*.pfx`. Comandos como `cp .env.example .env` passam direto, porque não leem o conteúdo.
 - **Senha literal barrada:** escrever senha ou token literal no código é bloqueado. Arquivos de teste, factories, seeders e fixtures podem ter senha de exemplo, mas token real com formato conhecido (AWS, GitHub, Stripe, chave privada...) é barrado em qualquer arquivo. Variável do Postman (`{{token}}`) passa.
-- **Docs no lugar certo:** specs e planos só podem ser gravados em `~/docs/superpowers/`.
+- **Docs no lugar certo:** specs e planos só podem ser gravados em `~/docs/superpowers/`. Projeto com `localDocs: true` na config também aceita `docs/superpowers/` dentro dele.
 
 ## Comandos
 

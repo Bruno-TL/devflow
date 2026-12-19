@@ -12,6 +12,7 @@ test('parseConfig', async () => {
   expect(byName('loja-backend').path).toBe('/h/loja/back')
   for (const bad of ['{', '{"version":1}', '{"version":2,"projects":[]}',
     '{"version":1,"projects":[{"name":"x","path":"rel/x"}]}',
+    '{"version":1,"projects":[{"name":"x","path":"/x","localDocs":"sim"}]}',
     '{"version":1,"projects":[{"name":"x","path":"/x"},{"name":"x","path":"/y"}]}',
     '{"version":1,"projects":[{"name":"x","path":"/x"}],"links":[{"from":"x","to":"y","via":"ftp","detail":""}]}'])
     expect(parseConfig(bad)).toBeNull()

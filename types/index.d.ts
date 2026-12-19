@@ -8,7 +8,7 @@ export type Flow = {
 
 export type Modes = { caveman: boolean; ponytail: boolean }
 
-export type Role = { current: 'dev' | 'po' | 'qa'; configured: ('dev' | 'po' | 'qa')[]; paths: string[]; noSend: string[]; qa: { prodHosts: string[]; safeHosts: string[]; testRoots: string[] } }
+export type Role = { current: 'dev' | 'po' | 'qa'; configured: ('dev' | 'po' | 'qa')[]; paths: string[]; localDocs: string[]; noSend: string[]; qa: { prodHosts: string[]; safeHosts: string[]; testRoots: string[] } }
 
 export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
 
